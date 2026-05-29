@@ -1,0 +1,28 @@
+{"synthetic": false,
+ "schemaVersion": "2025-09-10",
+ "outputs": "f98a60e93bb0592d.exe",
+ "log":
+ [{"message":
+   ".> c:\\Users\\parab\\.elan\\toolchains\\leanprover--lean4---v4.29.1\\bin\\clang.exe -o C:\\Users\\parab\\Work\\Personal\\Chess\\.lake\\build\\bin\\test.exe @C:\\Users\\parab\\Work\\Personal\\Chess\\.lake\\build\\bin\\test.exe.rsp",
+   "level": "trace"}],
+ "inputs":
+ [["linkObjs",
+   [["C:\\Users\\parab\\Work\\Personal\\Chess\\.lake\\build\\ir\\Test.c.o.noexport",
+     "e7e8be68f7c1efdf"],
+    ["C:\\Users\\parab\\Work\\Personal\\Chess\\.lake\\build\\ir\\Chess\\Basic.c.o.noexport",
+     "cf7a5bcddf132ef2"],
+    ["C:\\Users\\parab\\Work\\Personal\\Chess\\.lake\\build\\ir\\Chess\\Rules.c.o.noexport",
+     "a0b65a954224b001"],
+    ["C:\\Users\\parab\\Work\\Personal\\Chess\\.lake\\build\\ir\\Chess\\Scenarios.c.o.noexport",
+     "a43e9add9428b709"],
+    ["C:\\Users\\parab\\Work\\Personal\\Chess\\.lake\\build\\ir\\Chess\\Cli.c.o.noexport",
+     "5e3ebb3d0c1a9589"],
+    ["C:\\Users\\parab\\Work\\Personal\\Chess\\.lake\\build\\ir\\Chess.c.o.noexport",
+     "e47b30f411e0cb98"]]],
+  ["linkLibs", "00000000000006bb"],
+  ["Lean 4.29.1, commit f72c35b3f637c8c6571d353742168ab66cc22c00",
+   "fa77a35a41db35c0"],
+  ["traceArgs: #[-Wl,--whole-archive, -lleanmanifest, -Wl,--no-whole-archive]",
+   "d9dc93f51f923c09"],
+  ["x86_64-w64-windows-gnu", "360db333d006d911"]],
+ "depHash": "202eb438da2f32ea"}

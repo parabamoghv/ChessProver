@@ -1,0 +1,32 @@
+{"synthetic": false,
+ "schemaVersion": "2025-09-10",
+ "outputs":
+ {"o": ["4fbb5f13a121870f.olean"],
+  "i": "88e9c10338917542.ilean",
+  "c": "4017f7400fe88ed1.c"},
+ "log":
+ [{"message":
+   ".> LEAN_PATH=C:\\Users\\parab\\Work\\Personal\\Chess\\.lake\\build\\lib\\lean c:\\Users\\parab\\.elan\\toolchains\\leanprover--lean4---v4.29.1\\bin\\lean.exe C:\\Users\\parab\\Work\\Personal\\Chess\\Chess\\Scenarios.lean -o C:\\Users\\parab\\Work\\Personal\\Chess\\.lake\\build\\lib\\lean\\Chess\\Scenarios.olean -i C:\\Users\\parab\\Work\\Personal\\Chess\\.lake\\build\\lib\\lean\\Chess\\Scenarios.ilean -c C:\\Users\\parab\\Work\\Personal\\Chess\\.lake\\build\\ir\\Chess\\Scenarios.c --setup C:\\Users\\parab\\Work\\Personal\\Chess\\.lake\\build\\ir\\Chess\\Scenarios.setup.json --json",
+   "level": "trace"}],
+ "inputs":
+ [["Chess.Scenarios:deps",
+   [["deps",
+     [["chess/Chess:extraDep", [["@chess:extraDep", "00000000000006bb"]]],
+      ["imports",
+       [["Chess.Rules transitive imports (legacy)", "b7a6c9eb88c1a7dd"],
+        ["Chess.Rules:importAllArts", "77aae79ec08814d7"]]]]],
+    ["libs",
+     [["import dynlibs", "00000000000006bb"],
+      ["package external libraries", "00000000000006bb"],
+      ["module dynlibs", "00000000000006bb"],
+      ["module plugins", "00000000000006bb"]]]]],
+  ["Lean 4.29.1, commit f72c35b3f637c8c6571d353742168ab66cc22c00",
+   "fa77a35a41db35c0"],
+  ["C:\\Users\\parab\\Work\\Personal\\Chess\\Chess\\Scenarios.lean",
+   "748bc0cf3383f108"],
+  ["options", "00000000000006bb"],
+  ["isModule: false", "feefd2a0d3a1847e"],
+  ["Module.name: Chess.Scenarios", "e223357ac46ebcdd"],
+  ["Package.id?: (some chess)", "ba756db4a74e3fdc"],
+  ["Module.leanArgs: #[]", "00000000000006bb"]],
+ "depHash": "b63a49aa5202b45f"}

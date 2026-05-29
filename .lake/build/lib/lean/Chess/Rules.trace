@@ -1,0 +1,32 @@
+{"synthetic": false,
+ "schemaVersion": "2025-09-10",
+ "outputs":
+ {"o": ["78cdbc4f5f9328f2.olean"],
+  "i": "849f847b89d0bc68.ilean",
+  "c": "67bdc68bcfa89135.c"},
+ "log":
+ [{"message":
+   ".> LEAN_PATH=C:\\Users\\parab\\Work\\Personal\\Chess\\.lake\\build\\lib\\lean c:\\Users\\parab\\.elan\\toolchains\\leanprover--lean4---v4.29.1\\bin\\lean.exe C:\\Users\\parab\\Work\\Personal\\Chess\\Chess\\Rules.lean -o C:\\Users\\parab\\Work\\Personal\\Chess\\.lake\\build\\lib\\lean\\Chess\\Rules.olean -i C:\\Users\\parab\\Work\\Personal\\Chess\\.lake\\build\\lib\\lean\\Chess\\Rules.ilean -c C:\\Users\\parab\\Work\\Personal\\Chess\\.lake\\build\\ir\\Chess\\Rules.c --setup C:\\Users\\parab\\Work\\Personal\\Chess\\.lake\\build\\ir\\Chess\\Rules.setup.json --json",
+   "level": "trace"}],
+ "inputs":
+ [["Chess.Rules:deps",
+   [["deps",
+     [["chess/Chess:extraDep", [["@chess:extraDep", "00000000000006bb"]]],
+      ["imports",
+       [["Chess.Basic transitive imports (legacy)", "00000000000006bb"],
+        ["Chess.Basic:importAllArts", "4d95328274e0908f"]]]]],
+    ["libs",
+     [["import dynlibs", "00000000000006bb"],
+      ["package external libraries", "00000000000006bb"],
+      ["module dynlibs", "00000000000006bb"],
+      ["module plugins", "00000000000006bb"]]]]],
+  ["Lean 4.29.1, commit f72c35b3f637c8c6571d353742168ab66cc22c00",
+   "fa77a35a41db35c0"],
+  ["C:\\Users\\parab\\Work\\Personal\\Chess\\Chess\\Rules.lean",
+   "934f5aaf718c41f5"],
+  ["options", "00000000000006bb"],
+  ["isModule: false", "feefd2a0d3a1847e"],
+  ["Module.name: Chess.Rules", "4c95d3c49e24dbe5"],
+  ["Package.id?: (some chess)", "ba756db4a74e3fdc"],
+  ["Module.leanArgs: #[]", "00000000000006bb"]],
+ "depHash": "9bbbba42209c9cfb"}
