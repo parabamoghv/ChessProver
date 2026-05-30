@@ -1,9 +1,0 @@
-{"plugins": [],
- "package": "chess",
- "options": {},
- "name": "Chess.Rules",
- "isModule": false,
- "importArts":
- {"Chess.Basic":
-  ["C:\\Users\\parab\\Work\\Personal\\Chess\\.lake\\build\\lib\\lean\\Chess\\Basic.olean"]},
- "dynlibs": []}

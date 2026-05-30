@@ -2,6 +2,7 @@ import Chess.Rules
 
 namespace Chess
 
+/-- Render a move in coordinate notation, including a promotion suffix when present. -/
 def moveName (move : Move) : String :=
   let suffix :=
     match move.promotion with
@@ -12,7 +13,8 @@ def moveName (move : Move) : String :=
     | none => ""
   squareName move.src ++ squareName move.dst ++ suffix
 
-def PieceKind.shortName : PieceKind -> String
+/-- The short algebraic display name for a piece kind. -/
+def PieceKind.shortName : PieceKind → String
   | .king => "K"
   | .queen => "Q"
   | .rook => "R"
@@ -20,6 +22,7 @@ def PieceKind.shortName : PieceKind -> String
   | .knight => "N"
   | .pawn => ""
 
+/-- Render one move-history entry for the command-line interface. -/
 def MoveRecord.display (record : MoveRecord) : String :=
   match record.castled with
   | some .kingSide => s!"{record.color.name} O-O"
@@ -39,6 +42,7 @@ def MoveRecord.display (record : MoveRecord) : String :=
       let ep := if record.enPassantCapture then " e.p." else ""
       s!"{record.color.name} {record.pieceKind.shortName}{squareName record.move.src}{capture}{squareName record.move.dst}{promotion}{ep}"
 
+/-- Render the castling rights available to a single color. -/
 def castlingRightsForColor (rights : CastlingRights) (color : Color) : String :=
   let short := if rights.canCastle color .kingSide then "O-O" else ""
   let long := if rights.canCastle color .queenSide then "O-O-O" else ""
@@ -48,9 +52,11 @@ def castlingRightsForColor (rights : CastlingRights) (color : Color) : String :=
   | short, "" => short
   | short, long => short ++ " " ++ long
 
+/-- Print the current castling rights. -/
 def printCastlingRights (game : GameState) : IO Unit := do
   IO.println s!"Castling rights: White {castlingRightsForColor game.castlingRights .white}; Black {castlingRightsForColor game.castlingRights .black}"
 
+/-- Print the current en-passant opportunity. -/
 def printEnPassant (game : GameState) : IO Unit := do
   match game.enPassant with
   | some opportunity =>
@@ -58,16 +64,20 @@ def printEnPassant (game : GameState) : IO Unit := do
   | none =>
       IO.println "En passant: -"
 
+/-- Print the current halfmove clock. -/
 def printHalfmoveClock (game : GameState) : IO Unit := do
   IO.println s!"Halfmove clock: {game.halfmoveClock}/100"
 
-def numberedHistoryFrom (index : Nat) : List MoveRecord -> List String
+/-- Render move-history entries with numbering starting at `index`. -/
+def numberedHistoryFrom (index : Nat) : List MoveRecord → List String
   | [] => []
   | record :: rest => s!"{index}. {record.display}" :: numberedHistoryFrom (index + 1) rest
 
+/-- Render the full move history with one-based numbering. -/
 def numberedHistory (history : List MoveRecord) : List String :=
   numberedHistoryFrom 1 history
 
+/-- Print the move history for a game. -/
 def printHistory (game : GameState) : IO Unit := do
   if game.history.isEmpty then
     IO.println "Move history: none"
@@ -75,11 +85,13 @@ def printHistory (game : GameState) : IO Unit := do
     IO.println "Move history:"
     IO.println (String.intercalate "\n" (numberedHistory game.history))
 
+/-- Render the one-line status shown by the interface. -/
 def statusLine (status : GameStatus) : String :=
   match status with
   | .active => "Active game."
   | other => other.message
 
+/-- Print all currently legal moves for the side to move. -/
 def printLegalMoves (game : GameState) : IO Unit := do
   let moves := legalMovesFor game game.turn
   IO.println s!"Legal moves for {game.turn.name}: {moves.length}"
@@ -88,6 +100,7 @@ def printLegalMoves (game : GameState) : IO Unit := do
   else
     IO.println (String.intercalate " " (moves.map moveName))
 
+/-- The shared command-line play loop used by the main and test executables. -/
 partial def playLoop (game : GameState) (exampleMove : String := "e2e4") : IO Unit := do
   IO.println ""
   IO.println game.board.render

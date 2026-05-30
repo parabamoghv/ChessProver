@@ -2,7 +2,8 @@ import Chess.Scenarios
 
 open Chess
 
-def applyMovesFromStrings : GameState -> List String -> Except String GameState
+/-- Apply a list of coordinate-notation moves, returning a string error on the first failure. -/
+def applyMovesFromStrings : GameState → List String → Except String GameState
   | game, [] => pure game
   | game, text :: rest =>
       match parseMove text with
@@ -11,6 +12,15 @@ def applyMovesFromStrings : GameState -> List String -> Except String GameState
           match applyLegalMove game move with
           | .ok next => applyMovesFromStrings next rest
           | .error err => throw err.message
+
+/-- A minimal board used to test repeated positions without accidental stalemate. -/
+def repetitionBoard : Board :=
+  [ pieceOn .white .king 4 0,
+    pieceOn .black .king 4 7 ]
+
+/-- A minimal game used to test threefold repetition. -/
+def repetitionGame : GameState :=
+  { board := repetitionBoard, turn := .white }
 
 #eval (gameStatus foolsMateGame).message
 #eval (gameStatus stalemateGame).message
@@ -44,9 +54,28 @@ def applyMovesFromStrings : GameState -> List String -> Except String GameState
       | .ok next => next.board.render
       | .error err => err.message
   | none => "Could not parse castling move."
-#eval match invalidCastlingRightsGame.validatePosition with
-  | .ok _ => "Invalid castling right was not detected."
+#eval match validateMove castlingGame { src := { file := 0, rank := 0 }, dst := { file := 0, rank := 99 }, promotion := none } with
+  | .ok _ => "Off-board basic move was not detected."
   | .error err => err.message
+#eval match validateRawMove castlingGame { src := { file := 0, rank := 0 }, dst := { file := 0, rank := 99 }, promotion := none } with
+  | .ok _ => "Off-board raw move was not detected."
+  | .error err => err.message
+#eval match parseMove "e1g1" with
+  | some move =>
+      match validateRawMove { castlingGame with castlingRights := CastlingRights.none } move,
+            validateValidMove { castlingGame with castlingRights := CastlingRights.none } move with
+      | .ok _, .error err => s!"Raw castling accepted; valid castling rejected: {err.message}"
+      | _, _ => "Castling privilege split was not detected."
+  | none => "Could not parse castling privilege move."
+#eval match invalidCastlingRightsGame.validatePosition with
+  | .ok _ => "Static board accepts castling-right state."
+  | .error err => err.message
+#eval match parseMove "e1g1" with
+  | some move =>
+      match validateValidMove invalidCastlingRightsGame move with
+      | .ok _ => "Invalid castling move was not detected."
+      | .error err => err.message
+  | none => "Could not parse invalid castling-right move."
 #eval match parseMove "e1f1" with
   | some move =>
       match applyLegalMove castlingGame move with
@@ -103,7 +132,7 @@ def applyMovesFromStrings : GameState -> List String -> Except String GameState
           | none => "Could not parse waiting move."
       | .error err => err.message
   | none => "Could not parse en passant setup move."
-#eval match applyMovesFromStrings castlingGame ["a1a2", "e8d8", "a2a1", "d8e8", "a1a2", "e8d8", "a2a1", "d8e8", "a1a2", "e8d8", "a2a1", "d8e8"] with
+#eval match applyMovesFromStrings repetitionGame ["e1d1", "e8d8", "d1e1", "d8e8", "e1d1", "e8d8", "d1e1", "d8e8"] with
   | .ok finalGame => s!"{(gameStatus finalGame).message} occurrences={finalGame.positionOccurrenceCount}"
   | .error msg => msg
 #eval (gameStatus fiftyMoveGame).message
