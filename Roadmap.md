@@ -1,0 +1,653 @@
+# Lean Chess Roadmap
+
+This roadmap describes the restart plan for the Lean chess project. The goal is
+to build a working chess simulator whose engine is clean enough to verify and
+whose theory can grow naturally from the implementation.
+
+The project has four main phases:
+
+- [ ] engine core;
+- [ ] engine API and basic proofs;
+- [ ] CLI parser and playable command-line interface;
+- [ ] deeper theory, including mate-in-n and endgame theory.
+
+This document focuses first on the engine.
+
+## File Structure
+
+Keep the implementation and theory organized as follows:
+
+```text
+Chess/
+  Engine/
+    Geometry.lean
+    Piece.lean
+    Board.lean
+    Move.lean
+    Execution.lean
+    Movement.lean
+    PseudoLegal.lean
+    Attack.lean
+    GameState.lean
+    Legal.lean
+    Status.lean
+    Cli.lean
+
+  Theory/
+    Engine/
+      Execution.lean
+      PseudoLegal.lean
+      Legal.lean
+
+    Endgames/
+      KingKing.lean
+      Queen.lean
+      Rook.lean
+      Pawn.lean
+
+    Mate.lean
+```
+
+## File Flow
+
+The intended dependency flow is:
+
+```text
+Geometry
+  → Piece
+  → Board
+  → Move
+  → Execution
+  → Movement
+  → PseudoLegal
+  → Attack
+  → GameState
+  → Legal
+  → Status
+  → Cli
+```
+
+Conceptually:
+
+- `Geometry.lean`, `Piece.lean`, and `Board.lean` define the static data layer;
+- `Move.lean` defines raw move data and interpreted move effects;
+- `Execution.lean` defines deterministic board updates from interpreted effects;
+- `Movement.lean` defines reusable movement, attack-shape, pawn-march, and
+  castling-shape predicates;
+- `PseudoLegal.lean` checks board-local movement and shape rules only;
+- `Attack.lean` defines attack predicates using board and movement shape;
+- `GameState.lean` defines stateful chess data such as turn and privileges;
+- `Legal.lean` checks stateful legality: turn, castling rights, en passant rights,
+  and king safety;
+- `Status.lean` defines checkmate, stalemate, repetition, and fifty-move status;
+- `Cli.lean` parses and renders, but does not define chess rules.
+
+Important split:
+
+```text
+validatePseudoLegalMove :
+  Board → Move → Except PseudoLegalMoveError PseudoLegalMove
+
+validateLegalMove :
+  GameState → Move → Except LegalMoveError LegalMove
+```
+
+Pseudo-legal validation is board-local. Legal validation is game-state-local.
+
+Consequences:
+
+- en passant can be a pseudo-legal move when the board has the en-passant shape; the
+  matching en-passant privilege is checked only in `Legal.lean`;
+- castling can be a pseudo-legal move when the board has the castling shape; castling
+  rights and king-safety along the path are checked only in `Legal.lean`;
+- moving the wrong color is not a `PseudoLegalMoveError`; it is a
+  `LegalMoveError`.
+
+## Phase 1: Engine Core
+
+The engine should separate board representation, move execution, move
+validation, game state, attack detection, and game termination.
+
+### Geometry and Board
+
+Use bounded board coordinates from the beginning:
+
+```lean
+abbrev BoardIndex := Fin 8
+
+structure Square where
+  file : BoardIndex
+  rank : BoardIndex
+```
+
+The board should be a total finite-board function:
+
+```lean
+abbrev Board := Square → Option Piece
+```
+
+Since every square is represented exactly once by a function, duplicate-square
+errors are impossible by construction. This removes a major source of proof
+noise from the prototype.
+
+At this stage, `Board` does not need many setup rules. The more important idea
+is that boards become chess-relevant when they arise from legal play. Long-term,
+the central predicate should be reachability from the initial game state by
+legal moves.
+
+Suggested board names:
+
+- [x] `BoardIndex := Fin 8`: a bounded coordinate;
+- [x] `Square`: a file and rank;
+- [x] `Board := Square → Option Piece`: the board position;
+- [x] `allSquares : List Square`: canonical square enumeration.
+
+Geometry API:
+
+- [x] safe natural-number constructor for board indices;
+- [x] safe natural-number constructor for squares;
+- [x] file and rank projections as `Nat` and `Int`;
+- [x] signed file and rank deltas;
+- [x] absolute file and rank distances;
+- [x] same-file, same-rank, same-diagonal, and adjacency checks;
+- [x] square offset with off-board failure.
+
+Useful board API:
+
+- [x] `Board.empty`
+- [x] `Board.get`
+- [x] `Board.set`
+- [x] `Board.movePiece`
+- [x] `Board.remove`
+- [x] `Board.toPieceList`
+- [x] `Board.pieceCount`
+- [x] `Board.kingSquare?`
+- [x] `Board.initialBackRankPiece`
+- [x] `Board.initial`
+- [x] `Repr Board` via `Board.toPieceList`
+- [x] `DecidableEq Board` via `Board.toPieceList`
+- [x] `allSquares`
+
+The API should include basic update lemmas from the start:
+
+- [x] getting a square after setting that same square;
+- [x] getting a different square after setting;
+- [x] source square is empty after moving;
+- [x] destination square contains the moved piece after moving.
+- [x] every other square is unchanged after moving.
+- [x] empty board has an empty canonical piece list.
+
+Geometry API lemmas:
+
+- [x] `BoardIndex.ofNat?_eq_some`;
+- [x] `BoardIndex.toNat_lt_eight`;
+- [x] `BoardIndex.all_length`;
+- [x] `Square.ofNat?_eq_some_file`;
+- [x] `Square.ofNat?_eq_some_rank`;
+- [x] `Square.fileDelta_self`;
+- [x] `Square.rankDelta_self`;
+- [x] `Square.fileDistance_self`;
+- [x] `Square.rankDistance_self`;
+- [x] `Square.sameFile_self`;
+- [x] `Square.sameRank_self`;
+- [x] `Square.sameDiagonal_self`;
+- [x] `Square.adjacent_self_eq_false`;
+- [x] `Square.sameFile_comm`;
+- [x] `Square.sameFile_trans`;
+- [x] `Square.sameRank_comm`;
+- [x] `Square.sameRank_trans`;
+- [x] `Square.sameDiagonal_comm`;
+- [x] `Square.adjacent_comm`;
+- [x] `Square.offset?_zero_zero`;
+- [x] `allSquares_length`.
+
+### Pieces and Move Intent
+
+A piece should contain a color and kind:
+
+```lean
+inductive Color where
+  | white
+  | black
+
+inductive PieceKind where
+  | king | queen | rook | bishop | knight | pawn
+
+structure Piece where
+  color : Color
+  kind : PieceKind
+```
+
+A raw move should be small. It records source, destination, and optional
+promotion choice. Castling and en passant are not raw special instructions;
+they are interpreted later from the board shape.
+
+```lean
+structure Move where
+  src : Square
+  dst : Square
+  promotion : Option PieceKind := none
+```
+
+Validation should return the interpreted effect of the move:
+
+```lean
+inductive MoveEffect where
+  | ordinary
+  | promotion (kind : PieceKind)
+  | enPassant (capturedPawn : Square)
+  | castle (rookSrc rookDst : Square)
+```
+
+Promotion kind appears twice for a reason:
+
+- `Move.promotion` is optional requested data;
+- `MoveEffect.promotion kind` is the accepted, validated interpretation.
+
+If a pawn reaches the final rank without `Move.promotion`, validation should
+raise `missingPromotion`. If `Move.promotion` is present but the move is not a
+pseudo-legal promotion shape, validation should reject it.
+
+Ordinary, promotion, and en-passant moves relocate the moving piece from `src`
+to `dst`. Promotion and en passant then perform one extra board update:
+
+- promotion: replace the piece at `dst` with the promoted kind;
+- en passant: remove the captured pawn square;
+
+Castling is represented by the king source/destination in `Move` plus rook
+source/destination in `MoveEffect.castle`, but execution is atomic: read the
+king and rook first, clear both source squares, then place both final pieces.
+This supports Chess960-style positions where the king and rook may swap squares.
+
+Suggested move names:
+
+- [x] `Move`: raw user/engine move intent;
+- [x] `MoveEffect`: the validated execution effect inferred from board shape;
+- [x] `CastleSide`: kingside or queenside;
+- [x] `EnPassantPrivilege`: game-state permission to perform one en-passant capture;
+- [x] `PseudoLegalMove`: a certificate that a move satisfies piece movement and board
+  shape rules;
+- [ ] `LegalMove`: a certificate that a pseudo-legal move also satisfies state privileges
+  and king safety.
+
+### Move Execution
+
+Move execution should be a small board update function. It should not decide
+whether a move satisfies chess rules; it should only perform the requested board
+transformation.
+
+`MoveEffect` is board-only. It records how the board changes, not how the full
+`GameState` changes. In particular, a pawn double march remains an ordinary
+board move; its en-passant consequence is computed later during game-state
+update.
+
+Execution rules:
+
+- ordinary move: destination receives the source piece, source becomes empty;
+- promotion: ordinary move, then replace the destination piece with the requested
+  promotion kind;
+- en passant: ordinary move, then remove the captured pawn square;
+- castling: atomically relocate king and rook using snapshots of their original
+  source squares.
+
+Execution should be total and deterministic for any interpreted
+`MoveEffect`. The validation layers are responsible for producing meaningful
+effects.
+
+This layer should be deterministic and easy to prove facts about.
+
+Suggested execution names:
+
+- [x] `Board.applyMoveEffect`;
+- [x] `Board.applyOrdinaryMove`;
+- [x] `Board.applyPromotionMove`;
+- [x] `Board.applyEnPassantMove`;
+- [x] `Board.applyCastleMove`.
+
+Pseudocode:
+
+```lean
+def Board.applyOrdinaryMove (board : Board) (move : Move) : Board :=
+  board.movePiece move.src move.dst
+
+def Board.applyPromotionMove
+    (board : Board) (move : Move) (kind : PieceKind) : Board :=
+  let board := board.applyOrdinaryMove move
+  match board.get move.dst with
+  | none => board
+  | some piece =>
+      board.set move.dst (some { piece with kind := kind })
+
+def Board.applyEnPassantMove
+    (board : Board) (move : Move) (capturedPawn : Square) : Board :=
+  (board.applyOrdinaryMove move).remove capturedPawn
+
+def Board.applyCastleMove
+    (board : Board) (kingSrc kingDst rookSrc rookDst : Square) : Board :=
+  let king := board.get kingSrc
+  let rook := board.get rookSrc
+  board
+    |> Board.set kingSrc none
+    |> Board.set rookSrc none
+    |> Board.set kingDst king
+    |> Board.set rookDst rook
+
+def Board.applyMoveEffect
+    (board : Board) (move : Move) (effect : MoveEffect) : Board :=
+  match effect with
+  | .ordinary => board.applyOrdinaryMove move
+  | .promotion kind => board.applyPromotionMove move kind
+  | .enPassant capturedPawn => board.applyEnPassantMove move capturedPawn
+  | .castle rookSrc rookDst =>
+      board.applyCastleMove move.src move.dst rookSrc rookDst
+```
+
+The exact Lean implementation may avoid pipeline notation if it makes proofs
+simpler. The important part is that the update order is fixed and documented.
+
+Execution API lemmas:
+
+- [x] effect branches reduce to their full executors:
+  `applyMoveEffect_ordinary`, `applyMoveEffect_promotion`,
+  `applyMoveEffect_enPassant`, `applyMoveEffect_castle`;
+- [x] ordinary move destination/source/other-square lemmas;
+- [x] promotion move destination/source/other-square lemmas;
+- [x] en-passant move destination/source/captured-pawn/other-square lemmas;
+- [x] atomic castling king/rook destination/source/other-square lemmas;
+- [x] `applyMoveEffect` square lemmas factor through the direct executor lemmas;
+- [x] empty-board sanity lemmas for every executor and every `MoveEffect`.
+
+Current proof-style conventions:
+
+- prefer `exact` when a named lemma matches the goal directly;
+- use `simpa using` when a named lemma needs light normalization;
+- use `simp only [...]` when local hypotheses or a small fixed rewrite set are
+  enough;
+- use broader `simp [...]` only when it is genuinely doing definition reduction
+  or case cleanup.
+
+### Movement Predicates
+
+`Movement.lean` is the shared vocabulary for board-local movement facts. It is
+not a validator and does not produce errors. Instead, it supplies predicates
+that can be reused by pseudo-legal validation and attack detection.
+
+Implemented movement predicates:
+
+- [x] pawn direction and rank helpers;
+- [x] pawn attack shape;
+- [x] pawn single march;
+- [x] pawn double march;
+- [x] knight attack shape;
+- [x] bishop attack shape with path clearing;
+- [x] rook attack shape with path clearing;
+- [x] queen attack shape with path clearing;
+- [x] king adjacent attack shape;
+- [x] classical castling rook source/destination helpers;
+- [x] classical castling board-shape predicate.
+
+Next movement task:
+
+- [x] refactor `PseudoLegal.lean` to use these predicates directly.
+
+### Pseudo-Legal Moves
+
+Pseudo-legal moves are built on top of move intent, the current board, and
+execution. They check board-local movement and shape facts only.
+
+Pseudo-legal move validation must not depend on `GameState`.
+
+Pseudo-legal move checks:
+
+- [x] source square contains a piece;
+- [x] target square does not contain a piece of the moving color;
+- [x] ordinary moves satisfy the piece movement pattern;
+- [x] sliding pieces do not move through occupied squares;
+- [x] pawns move in the correct direction;
+- [x] captures land on opponent pieces, except for en passant shape;
+- [x] promotion starts from the penultimate rank and lands on the final rank;
+- [x] promotion piece is queen, rook, bishop, or knight;
+- [x] castling shape is a king move from home square to the castling target;
+- [x] raw castling board facts hold: home king and rook, empty between-squares, and
+  correct rook side;
+- [x] en passant shape holds: pawn on fifth rank, diagonal move to empty square,
+  opponent pawn adjacent on the source rank.
+
+This layer should not mention turn, castling rights, en passant rights, check,
+checkmate, or draw rules. It should define movement and board-shape validity.
+
+Piece-specific validation should be considered:
+
+- pawn validation handles pushes, captures, promotion shape, and en-passant
+  board shape;
+- king validation handles ordinary king moves and castling board shape;
+- rook, bishop, knight, and queen validation handle their movement shape and
+  blockers.
+
+Piece-specific error types can keep proofs local and readable, while the global
+`PseudoLegalMoveError` wraps them.
+
+Current implementation note: pseudo-legal castling recognizes classical
+castling board shape. The lower execution layer remains atomic and
+Chess960-compatible, but Chess960 pseudo-legal recognition should be designed
+explicitly before enabling it.
+
+Suggested validation names:
+
+- `validatePseudoLegalMove :
+    Board → Move → Except PseudoLegalMoveError PseudoLegalMove`
+- `PseudoLegalMoveError`: source/target/piece-pattern/special-shape errors;
+- `PseudoLegalMove.piece`: the source piece established by validation;
+- `PseudoLegalMove.move`: the original move intent.
+- `PseudoLegalMove.effect`: the interpreted effect inferred from board shape.
+
+### Attack API
+
+Build attack detection before legal moves.
+
+Definition idea:
+
+```lean
+pieceAttacksSquare board src piece target
+```
+
+Informally, a piece attacks a square if its movement pattern controls that
+square, using board occupancy only for blockers where relevant. This is not
+identical to "there is a pseudo-legal move to that square"; for example, pawns
+attack diagonally even when the target square is empty.
+
+Important: the attack API should not mention check. It should only talk about
+attacks.
+
+Related functions:
+
+- [ ] `pieceAttacksSquare`
+- [ ] `isSquareAttackedBy`
+- [ ] `isSquareAttacked`
+- [ ] `attackedSquaresBy`
+
+Later, check becomes a derived idea:
+
+```lean
+king is in check := king square is under attack by the opponent
+```
+
+### Game State
+
+Legal moves and game status require game state. The state should track:
+
+```lean
+structure GameState where
+  board : Board
+  turn : Color
+  castlingRights : CastlingRights
+  enPassant : Option EnPassantPrivilege
+```
+
+`GameState` is the repetition key: if the same `GameState` occurs three times,
+the game is drawn by threefold repetition. Game history and clocks should live
+in a separate play-record structure, not inside `GameState`.
+
+State components:
+
+- [x] board;
+- [x] side to move;
+- [x] castling rights;
+- [x] en-passant privilege;
+- [x] `Repr GameState`;
+- [x] `DecidableEq GameState`.
+- [x] `GameState.initial` built from `Board.initial`.
+
+### Legal Moves
+
+Legal moves are pseudo-legal moves plus stateful privilege and king-safety rules.
+
+Legal/state update is responsible for consequences that are not board effects,
+including switching turns, updating castling rights, clearing or creating
+en-passant privilege, and later updating any play-record counters.
+
+Legal-move checks:
+
+- [ ] source piece has the side whose turn it is;
+- [ ] if the move is castling, the moving side must have the relevant castling
+  right;
+- [ ] if the move is en passant, the move must match the current en-passant
+  privilege;
+- [ ] after applying the move, the moving side's king must not be under attack.
+
+So the intended layering is:
+
+```text
+move execution
+  → pseudo-legal move validation
+  → legal move validation
+```
+
+More precisely:
+
+```lean
+validateLegalMove game move := do
+  let pseudo ← validatePseudoLegalMove game.board move
+  checkTurn game.turn pseudo.piece
+  checkCastlingRights game pseudo
+  checkEnPassantPrivilege game pseudo
+  checkKingSafety game pseudo
+```
+
+Suggested legal API names:
+
+- [ ] `validateLegalMove : GameState → Move → Except LegalMoveError LegalMove`
+- [ ] `LegalMove.pseudoLegal : PseudoLegalMove`
+- [ ] `LegalMove.next : GameState`
+- [ ] `applyLegalMove : GameState → Move → Except LegalMoveError GameState`
+
+Check, checkmate, and stalemate should be expressed using attack detection and
+legal moves, not baked into the lower movement layer.
+
+### Game Termination
+
+Game termination conditions:
+
+- [ ] no legal moves for the side to move;
+- [ ] threefold repetition;
+- [ ] fifty-move rule.
+
+Status definitions:
+
+- [ ] check: king is under attack and at least one legal move exists;
+- [ ] checkmate: king is under attack and no legal move exists;
+- [ ] stalemate: king is not under attack and no legal move exists;
+- [ ] draw by repetition;
+- [ ] draw by fifty-move rule.
+
+## Phase 2: Engine API and Basic Proofs
+
+The first proofs should be small and tied directly to engine helper functions.
+
+Initial proof targets:
+
+- [x] `Board.get_set_same`;
+- [x] `Board.get_set_other`;
+- [x] moving a piece empties the source square;
+- [x] moving a piece fills the target square;
+- [x] `Board.toPieceList` membership bridge;
+- [x] `Board.toPieceList` injectivity;
+- [x] `Board.toPieceList` equality iff board equality;
+- [x] `Board.toPieceList` equality iff pointwise lookup equality;
+- [x] `DecidableEq Board` via `Board.toPieceList`;
+- [x] initial material counts for rooks, bishops, knights, king, queen, and pawns;
+- [ ] successful pseudo-legal move has a source piece;
+- [ ] successful pseudo-legal move has the correct color;
+- [ ] successful legal move does not leave the moving king under attack;
+- [ ] successful legal move flips the turn;
+- [ ] successful legal move updates history/state counters as specified.
+
+These theorems should be developed alongside the engine, not after the engine
+is already large.
+
+## Phase 3: CLI Parser and Player
+
+The CLI should be a boundary layer around the pure engine.
+
+Parser responsibilities:
+
+- [ ] parse square notation like `e4`;
+- [ ] parse moves like `e2e4`;
+- [ ] parse promotion suffixes like `e7e8q`;
+- [ ] reject off-board notation before it reaches the engine;
+- [ ] eventually support FEN or another custom-position format.
+
+Player responsibilities:
+
+- [ ] render the board;
+- [ ] show side to move;
+- [ ] show legal moves or error messages;
+- [ ] apply legal moves;
+- [ ] display check, checkmate, stalemate, repetition, and fifty-move status.
+
+The CLI should not contain chess rules.
+
+## Phase 4: Deeper Theory
+
+Once the engine API is stable, develop higher-level theory.
+
+### Mate Detection
+
+Define checkmate and stalemate predicates in terms of attack and legal moves.
+Then prove they agree with executable status detection.
+
+### Mate in N
+
+Define a color-blind forced mate predicate:
+
+- mate in `0` means the current state is already checkmate;
+- mate in `n + 1` means the winning side has a legal move such that all legal
+  replies preserve mate in `n` or less.
+
+This should be a theorem-facing predicate first, with executable search added
+later.
+
+### Endgame Theory
+
+Initial endgame families:
+
+- [ ] king vs king;
+- [ ] king and queen vs king;
+- [ ] king and rook vs king;
+- [ ] pawn endgames.
+
+The long-term goal is to connect material predicates, legal reachability, and
+mate/draw outcomes.
+
+## Suggestion: Keep `Engine.md` Separate?
+
+For now, keep only `Roadmap.md`.
+
+Once the engine design starts becoming too detailed, split it into:
+
+- `Roadmap.md`: high-level project phases and milestones;
+- `Engine.md`: exact engine data structures, APIs, and invariants;
+- `Theory.md`: theorem roadmap and proof organization.
+
+Starting with one document is better while the design is still moving. Split
+only when the file becomes hard to navigate.
