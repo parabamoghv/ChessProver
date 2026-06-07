@@ -27,10 +27,9 @@ Chess/
     Execution.lean
     Movement.lean
     PseudoLegal.lean
-    Attack.lean
     GameState.lean
     Legal.lean
-    Status.lean
+    Game.lean
     Cli.lean
 
   Theory/
@@ -38,6 +37,7 @@ Chess/
       Execution.lean
       PseudoLegal.lean
       Legal.lean
+      Game.lean
 
     Endgames/
       KingKing.lean
@@ -46,6 +46,10 @@ Chess/
       Pawn.lean
 
     Mate.lean
+
+Test/
+  ScholarsMate.lean
+  FoolsMate.lean
 ```
 
 ## File Flow
@@ -60,10 +64,9 @@ Geometry
   → Execution
   → Movement
   → PseudoLegal
-  → Attack
   → GameState
   → Legal
-  → Status
+  → Game
   → Cli
 ```
 
@@ -72,14 +75,14 @@ Conceptually:
 - `Geometry.lean`, `Piece.lean`, and `Board.lean` define the static data layer;
 - `Move.lean` defines raw move data and interpreted move effects;
 - `Execution.lean` defines deterministic board updates from interpreted effects;
-- `Movement.lean` defines reusable movement, attack-shape, pawn-march, and
-  castling-shape predicates;
+- `Movement.lean` defines reusable movement, attack-shape, pawn-march,
+  castling-shape, and square-control predicates;
 - `PseudoLegal.lean` checks board-local movement and shape rules only;
-- `Attack.lean` defines attack predicates using board and movement shape;
 - `GameState.lean` defines stateful chess data such as turn and privileges;
 - `Legal.lean` checks stateful legality: turn, castling rights, en passant rights,
-  and king safety;
-- `Status.lean` defines checkmate, stalemate, repetition, and fifty-move status;
+  king safety, legal move enumeration, checkmate, and stalemate;
+- `Game.lean` defines played games, history, repetition, fifty-move status,
+  terminal results, and `Game.playMove`;
 - `Cli.lean` parses and renders, but does not define chess rules.
 
 Important split:
@@ -267,7 +270,7 @@ Suggested move names:
 - [x] `EnPassantPrivilege`: game-state permission to perform one en-passant capture;
 - [x] `PseudoLegalMove`: a certificate that a move satisfies piece movement and board
   shape rules;
-- [ ] `LegalMove`: a certificate that a pseudo-legal move also satisfies state privileges
+- [x] `LegalMove`: a certificate that a pseudo-legal move also satisfies state privileges
   and king safety.
 
 ### Move Execution
@@ -441,9 +444,11 @@ Suggested validation names:
 - `PseudoLegalMove.move`: the original move intent.
 - `PseudoLegalMove.effect`: the interpreted effect inferred from board shape.
 
-### Attack API
+### Attack/Control API
 
-Build attack detection before legal moves.
+Build attack detection before legal moves. The first implementation lives in
+`Movement.lean`; a separate attack file can be introduced later if this API
+grows beyond movement-local predicates.
 
 Definition idea:
 
@@ -461,9 +466,9 @@ attacks.
 
 Related functions:
 
-- [ ] `pieceAttacksSquare`
-- [ ] `isSquareAttackedBy`
-- [ ] `isSquareAttacked`
+- [x] `pieceAttacksSquare`
+- [x] `isSquareAttackedBy`
+- [x] `isSquareAttacked`
 - [ ] `attackedSquaresBy`
 
 Later, check becomes a derived idea:
@@ -508,12 +513,14 @@ en-passant privilege, and later updating any play-record counters.
 
 Legal-move checks:
 
-- [ ] source piece has the side whose turn it is;
-- [ ] if the move is castling, the moving side must have the relevant castling
+- [x] source piece has the side whose turn it is;
+- [x] if the move is castling, the moving side must have the relevant castling
   right;
-- [ ] if the move is en passant, the move must match the current en-passant
+- [x] if the move is en passant, the move must match the current en-passant
   privilege;
-- [ ] after applying the move, the moving side's king must not be under attack.
+- [x] while castling, the king must not start on, cross, or land on an attacked
+  square;
+- [x] after applying the move, the moving side's king must not be under attack.
 
 So the intended layering is:
 
@@ -536,29 +543,58 @@ validateLegalMove game move := do
 
 Suggested legal API names:
 
-- [ ] `validateLegalMove : GameState → Move → Except LegalMoveError LegalMove`
-- [ ] `LegalMove.pseudoLegal : PseudoLegalMove`
-- [ ] `LegalMove.next : GameState`
-- [ ] `applyLegalMove : GameState → Move → Except LegalMoveError GameState`
+- [x] `validateLegalMove : GameState → Move → Except LegalMoveError LegalMove`
+- [x] `LegalMove.pseudoLegal : PseudoLegalMove`
+- [x] `LegalMove.next : GameState`
+- [x] `applyLegalMove : GameState → Move → Except LegalMoveError GameState`
+- [x] `Legal.candidateMoves : List Move`
+- [x] `Legal.legalMoves : GameState → List LegalMove`
+- [x] `Legal.inCheck : GameState → Bool`
+- [x] `Legal.hasLegalMove : GameState → Bool`
+- [x] `Legal.hasNoLegalMove : GameState → Bool`
+- [x] `Legal.isCheckmate : GameState → Bool`
+- [x] `Legal.isStalemate : GameState → Bool`
 
-Check, checkmate, and stalemate should be expressed using attack detection and
-legal moves, not baked into the lower movement layer.
+Current legal-state updates:
+
+- [x] board updated through `Board.applyMoveEffect`;
+- [x] turn flips after a legal move;
+- [x] castling rights are removed after king moves, rook moves from a home
+  square, or a rook is captured on a home square;
+- [x] en-passant privilege is created only after a pawn double march with at
+  least one adjacent opponent pawn able to capture;
+- [x] otherwise en-passant privilege is cleared.
+
+Check, checkmate, and stalemate are expressed using attack detection and legal
+moves, not baked into the lower movement layer.
 
 ### Game Termination
 
 Game termination conditions:
 
-- [ ] no legal moves for the side to move;
-- [ ] threefold repetition;
-- [ ] fifty-move rule.
+- [x] no legal moves for the side to move;
+- [x] threefold repetition;
+- [x] fifty-move rule.
 
 Status definitions:
 
-- [ ] check: king is under attack and at least one legal move exists;
-- [ ] checkmate: king is under attack and no legal move exists;
-- [ ] stalemate: king is not under attack and no legal move exists;
-- [ ] draw by repetition;
-- [ ] draw by fifty-move rule.
+- [x] check: current-side king safety predicate;
+- [x] checkmate: in check and no legal moves;
+- [x] stalemate: not in check and no legal moves;
+- [x] draw by repetition;
+- [x] draw by fifty-move rule.
+
+The play/history layer lives in `Game.lean`:
+
+- [x] `Game`: current `GameState`, newest-first history, and halfmove clock;
+- [x] `Game.initial`;
+- [x] `Game.repetitionCount`;
+- [x] `Game.isThreefoldRepetition`;
+- [x] `Game.isFiftyMoveRule`;
+- [x] `Game.isTerminal`;
+- [x] `GameResult`;
+- [x] `Game.result?`;
+- [x] `Game.playMove`.
 
 ## Phase 2: Engine API and Basic Proofs
 
@@ -576,14 +612,26 @@ Initial proof targets:
 - [x] `Board.toPieceList` equality iff pointwise lookup equality;
 - [x] `DecidableEq Board` via `Board.toPieceList`;
 - [x] initial material counts for rooks, bishops, knights, king, queen, and pawns;
-- [ ] successful pseudo-legal move has a source piece;
-- [ ] successful pseudo-legal move has the correct color;
-- [ ] successful legal move does not leave the moving king under attack;
-- [ ] successful legal move flips the turn;
-- [ ] successful legal move updates history/state counters as specified.
+- [x] successful pseudo-legal move has a source piece;
+- [x] successful legal move has a pseudo-legal certificate;
+- [x] successful legal move has the correct turn color;
+- [x] successful legal move does not leave the moving side's king in check;
+- [x] successful legal move passes castling/en-passant helper validators;
+- [x] successful `applyLegalMove` corresponds to successful `validateLegalMove`;
+- [x] successful `Game.playMove` gives a legal certificate;
+- [x] successful `Game.playMove` updates current state and history.
 
 These theorems should be developed alongside the engine, not after the engine
 is already large.
+
+### Engine Tests
+
+Executable Lean tests live under `Test/` and are built by Lake.
+
+- [x] `Test.ScholarsMate`: starts from `Game.initial`, plays a Scholar's Mate
+  line, and checks `Game.result? = some (.checkmate .white)`;
+- [x] `Test.FoolsMate`: starts from `Game.initial`, plays Fool's Mate, and
+  checks `Game.result? = some (.checkmate .black)`.
 
 ## Phase 3: CLI Parser and Player
 
@@ -601,9 +649,10 @@ Player responsibilities:
 
 - [ ] render the board;
 - [ ] show side to move;
-- [ ] show legal moves or error messages;
-- [ ] apply legal moves;
-- [ ] display check, checkmate, stalemate, repetition, and fifty-move status.
+- [ ] show legal moves from `Legal.legalMoves`;
+- [ ] apply moves through `Game.playMove`;
+- [ ] display legal and game errors;
+- [ ] display terminal results from `Game.result?`.
 
 The CLI should not contain chess rules.
 

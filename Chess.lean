@@ -6,3 +6,8 @@ import Chess.Engine.Execution
 import Chess.Engine.Movement
 import Chess.Engine.GameState
 import Chess.Engine.PseudoLegal
+import Chess.Engine.Legal
+import Chess.Engine.Game
+import Chess.Engine.CLI
+import Chess.Theory.Engine.Legal
+import Chess.Theory.Engine.Game

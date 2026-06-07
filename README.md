@@ -14,22 +14,24 @@ architecture, move layers, proof roadmap, CLI plan, and future theory goals.
 
 ## Current Status
 
-The core data layer is in place: finite board coordinates, pieces,
+The core engine is in place: finite board coordinates, pieces,
 function-valued boards, raw moves, move effects, deterministic execution,
-game-state context, pseudo-legal validation, and a shared movement-predicate
-layer.
+game-state context, pseudo-legal validation, legal validation, legal move
+enumeration, game status, play history, threefold repetition, and the
+fifty-move rule.
 
 Next goals:
 
-1. Add `Attack.lean` on top of `Movement.lean`.
-2. Use attack detection in `Legal.lean` for legal move king
-   safety.
+1. Add CLI parsing and board rendering.
+2. Build a simple two-player command-line loop around `Game.playMove`.
 
 ## Current Development
 
 The engine is being built from a proof-friendly foundation. The current
 completed layers are geometry, pieces, board operations, move intent, move
-execution, movement predicates, and game-state vocabulary.
+execution, movement predicates, game-state vocabulary, pseudo-legal validation,
+legal move validation, game/play history, terminal results, and executable
+mate smoke tests.
 
 ```lean
 abbrev BoardIndex := Fin 8
@@ -52,12 +54,35 @@ Implemented engine files:
 - `Execution.lean`: deterministic ordinary, promotion, en-passant, castling, and
   interpreted-effect execution, with square-level API lemmas;
 - `Movement.lean`: shared board-local movement and attack-shape predicates for
-  pawns, pieces, and classical castling shape;
+  pawns, pieces, classical castling shape, and square-control checks;
 - `GameState.lean`: castling rights, en-passant privilege, the current chess
   position state, and `GameState.initial`, with `Repr` and `DecidableEq`;
 - `PseudoLegal.lean`: board-local move validation, pseudo-legal certificates,
   movement-shape errors, and first source-piece API lemmas, refactored through
-  `Movement.lean`.
+  `Movement.lean`;
+- `Legal.lean`: game-state-local legal validation, including turn, castling
+  rights, en-passant privilege, castling king-path safety, king safety after the
+  move, legal certificates, `applyLegalMove`, legal move enumeration, check,
+  checkmate, and stalemate;
+- `Game.lean`: played-game history, threefold repetition, fifty-move rule,
+  terminal results, and `Game.playMove`.
+
+Implemented theory files:
+
+- `Chess/Theory/Engine/Legal.lean`: facts about validator layers, successful
+  legal validation, errors, move status, checkmate, and stalemate;
+- `Chess/Theory/Engine/Game.lean`: facts about `Game.result?` and `Game.playMove`.
+
+Executable tests:
+
+- `Test/ScholarsMate.lean`: Scholar's Mate ends in checkmate for White;
+- `Test/FoolsMate.lean`: Fool's Mate ends in checkmate for Black.
+
+Run everything with:
+
+```bash
+lake build
+```
 
 The intended board representation is:
 
@@ -68,14 +93,16 @@ abbrev Board := Square → Option Piece
 This README is the public-facing overview, while `Roadmap.md` remains the
 working checklist.
 
-The next implementation target is `Attack.lean`. Pseudo-legal validation is
-board-local; legal validation will later use game state for turn, castling
-rights, en-passant privilege, and king safety.
+Pseudo-legal validation is board-local. Legal validation uses game state for
+turn, castling rights, en-passant privilege, castling path safety, and king
+safety. The current attack/control predicates live in `Movement.lean`; a
+separate `Attack.lean` can still be added later if the attack API grows large.
 
 `MoveEffect` is intentionally board-only: it describes how to update the board,
-not how to update the whole `GameState`. State consequences such as creating an
-en-passant privilege after a pawn double march will be computed separately from
-movement predicates during legal/state update.
+not how to update the whole `GameState`. State consequences such as castling
+rights, en-passant privilege, and turn switching are handled by legal/state
+update. Play-level consequences such as repetition history and halfmove clocks
+are handled by `Game.playMove`.
 
 ## Planned Build Order
 
@@ -98,10 +125,9 @@ Chess/
     Execution.lean
     Movement.lean
     PseudoLegal.lean
-    Attack.lean
     GameState.lean
     Legal.lean
-    Status.lean
+    Game.lean
     Cli.lean
 
   Theory/
@@ -109,6 +135,7 @@ Chess/
       Execution.lean
       PseudoLegal.lean
       Legal.lean
+      Game.lean
 
     Endgames/
       KingKing.lean
@@ -117,6 +144,10 @@ Chess/
       Pawn.lean
 
     Mate.lean
+
+Test/
+  ScholarsMate.lean
+  FoolsMate.lean
 ```
 
 Engine files may include small `@[simp]` lemmas that are part of the local API,

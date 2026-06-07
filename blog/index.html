@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Lean Chess Notes</title>
+    <meta
+      name="description"
+      content="Notes on building a proof-friendly chess engine and formalizing basic endgame theory in Lean."
+    >
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <header class="site-header">
+      <nav class="nav" aria-label="Primary">
+        <a class="brand" href="#top">Lean Chess Notes</a>
+        <div class="nav-links">
+          <a href="#motivation">Motivation</a>
+          <a href="#engine">Engine</a>
+          <a href="#theory">Theory</a>
+          <a href="#plans">Plans</a>
+        </div>
+      </nav>
+    </header>
+
+    <main id="top">
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">A development log for a formal chess engine</p>
+          <h1>Can we make chess rules executable and prove endgame facts about them?</h1>
+          <p>
+            This blog follows a Lean 4 chess project after its first milestone:
+            a rules engine, a basic API, and a first king-versus-king endgame
+            result.
+          </p>
+          <div class="hero-actions">
+            <a class="button primary" href="#engine">Read the skeleton</a>
+            <a class="button secondary" href="../README.md">Project README</a>
+          </div>
+        </div>
+        <div class="hero-board" aria-label="Animated chess board showing a king and pawn race">
+          <div class="board-frame">
+            <div id="hero-board" class="chess-board compact-board"></div>
+          </div>
+          <p class="caption">
+            Same material, small geometric differences, different endgame result.
+          </p>
+        </div>
+      </section>
+
+      <section id="motivation" class="section">
+        <div class="section-heading">
+          <p class="eyebrow">Motivation</p>
+          <h2>Chess endgames are small, sharp, and surprisingly formal.</h2>
+        </div>
+        <div class="two-column">
+          <article class="prose">
+            <p>
+              I like playing chess, and I am roughly a novice 1500 Elo player on
+              chess.com. Endgames are where the rules start to feel algorithmic:
+              king activity, opposition, promotion races, mating nets, and
+              fortress-like draws.
+            </p>
+            <p>
+              A king and pawn ending can be winning, but only if the attacking
+              king is close enough to the pawn and the promotion square. Two
+              positions can look almost identical to a human learner while having
+              different theoretical outcomes.
+            </p>
+            <p>
+              The goal is not just to implement these rules. The goal is to
+              formalize the algorithms and prove statements such as: queen and
+              king can force mate against a lone king, bishop and king cannot,
+              and many pawn endings are governed by opposition.
+            </p>
+          </article>
+
+          <div class="diagram-pair" aria-label="Two similar pawn endgame diagrams">
+            <figure>
+              <div
+                class="chess-board"
+                data-position="wKe5,wPe6,bKe7"
+                data-highlight="e8,e7,e6,e5"
+              ></div>
+              <figcaption>White to move: active king supports promotion.</figcaption>
+            </figure>
+            <figure>
+              <div
+                class="chess-board"
+                data-position="wKe4,wPe5,bKe7"
+                data-highlight="e8,e7,e6,e5,e4"
+              ></div>
+              <figcaption>Similar shape: tempo and distance change the story.</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <section id="engine" class="section section-band">
+        <div class="section-heading">
+          <p class="eyebrow">Formalization of the Engine</p>
+          <h2>Separate broad board states from narrow legal moves.</h2>
+        </div>
+        <div class="engine-grid">
+          <article class="prose">
+            <h3>Board position</h3>
+            <p>
+              The board model is intentionally broad. An 8 by 8 board has
+              squares, and each square contains at most one piece. That is almost
+              the whole assumption.
+            </p>
+            <pre><code>abbrev BoardIndex := Fin 8
+
+structure Square where
+  file : BoardIndex
+  rank : BoardIndex
+
+abbrev Board := Square -> Option Piece</code></pre>
+            <p>
+              This lets us talk about strange boards: many pawns, kings facing
+              each other, or positions that could never happen in a real game.
+              Chess relevance comes later, through reachability from the initial
+              state by legal moves.
+            </p>
+          </article>
+
+          <article class="prose">
+            <h3>Legal moves</h3>
+            <p>
+              Legal moves are deliberately narrow. A move must respect turn,
+              ownership, source and destination, piece movement rules, special
+              privileges such as castling and en passant, and final king safety.
+            </p>
+            <ol class="rule-list">
+              <li>Do not move out of turn.</li>
+              <li>Do not capture your own piece.</li>
+              <li>Move one of your pieces to a different square.</li>
+              <li>Follow the movement rule for the piece.</li>
+              <li>Finish the turn with your king not under attack.</li>
+            </ol>
+            <p>
+              The engine follows the chess-programming split between
+              pseudo-legal movement and fully legal moves.
+            </p>
+          </article>
+        </div>
+
+        <div class="flow" aria-label="Engine validation flow">
+          <div class="flow-step">Board</div>
+          <div class="flow-arrow">-></div>
+          <div class="flow-step">Pseudo-legal move</div>
+          <div class="flow-arrow">-></div>
+          <div class="flow-step">Game state checks</div>
+          <div class="flow-arrow">-></div>
+          <div class="flow-step">Legal move</div>
+        </div>
+      </section>
+
+      <section id="theory" class="section">
+        <div class="section-heading">
+          <p class="eyebrow">Endgame Theory</p>
+          <h2>The first completed target is king versus king.</h2>
+        </div>
+        <div class="two-column">
+          <article class="prose">
+            <p>
+              To reason about a chess position, we first need a certificate that
+              the position is reachable. The simplest endgame is king versus
+              king, where neither side has enough material to force checkmate.
+            </p>
+            <p>
+              The theorem to present here is that in any reachable
+              king-versus-king position, the side to move is not checkmated.
+              Informally, a lone king can constrain squares, but it cannot
+              occupy enough space to deliver mate by itself.
+            </p>
+            <p>
+              In chess-engine language this is a dead position, usually reported
+              as a draw by insufficient material.
+            </p>
+          </article>
+
+          <div class="animation-panel">
+            <div
+              id="king-walk-board"
+              class="chess-board"
+              data-position="wKe4,bKe6"
+              data-highlight="d3,e3,f3,d4,f4,d5,e5,f5,d6,e6,f6"
+            ></div>
+            <div class="controls" aria-label="King walk animation controls">
+              <button id="play-king-walk" type="button">Play legal king moves</button>
+              <button id="reset-king-walk" type="button">Reset</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="plans" class="section section-band">
+        <div class="section-heading">
+          <p class="eyebrow">Future Plans</p>
+          <h2>Build the theory outward from the engine.</h2>
+        </div>
+        <div class="plan-list">
+          <article>
+            <h3>Document the basic API</h3>
+            <p>Turn the reusable proof lemmas into readable examples.</p>
+          </article>
+          <article>
+            <h3>Polish CLI examples</h3>
+            <p>Show the same legal-move rules through command-line sessions.</p>
+          </article>
+          <article>
+            <h3>Formalize king and pawn endings</h3>
+            <p>Model opposition, promotion squares, and the geometry of passed pawns.</p>
+          </article>
+          <article>
+            <h3>Grow toward major-piece mates</h3>
+            <p>Queen and rook mates are natural next examples for algorithmic proof.</p>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>
+        Draft blog skeleton for the Lean Chess project. Edit freely: sections,
+        examples, theorem statements, and diagrams are placeholders.
+      </p>
+    </footer>
+
+    <script src="app.js"></script>
+  </body>
+</html>

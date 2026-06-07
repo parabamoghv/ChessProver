@@ -111,6 +111,28 @@ def kingCastleShape (board : Board) (color : Color) (move : Move) : Bool :=
       | none => false
   | _, _ => false
 
+/-- Whether a concrete piece on `src` attacks `dst` on this board. -/
+def pieceAttacksSquare (board : Board) (src : Square) (piece : Piece) (dst : Square) : Bool :=
+  match piece.kind with
+  | .pawn => pawnAttacksSquare piece.color src dst
+  | .knight => knightAttacksSquare src dst
+  | .bishop => bishopAttacksSquare board src dst
+  | .rook => rookAttacksSquare board src dst
+  | .queen => queenAttacksSquare board src dst
+  | .king => kingAttacksSquare src dst
+
+/-- Whether `dst` is attacked, or controlled, by at least one piece of `color`. -/
+def isSquareAttackedBy (board : Board) (color : Color) (dst : Square) : Bool :=
+  allSquares.any fun src =>
+    match board.get src with
+    | some piece =>
+        piece.color = color && pieceAttacksSquare board src piece dst
+    | none => false
+
+/-- Whether `dst` is attacked, or controlled, by either side. -/
+def isSquareAttacked (board : Board) (dst : Square) : Bool :=
+  isSquareAttackedBy board .white dst || isSquareAttackedBy board .black dst
+
 section Api
 
 /-- White pawns move toward increasing ranks. -/
@@ -178,6 +200,52 @@ theorem queenAttacksSquare_symm (board : Board) (src dst : Square) :
 theorem kingAttacksSquare_symm (src dst : Square) :
     kingAttacksSquare src dst = kingAttacksSquare dst src := by
   simp [kingAttacksSquare, Square.adjacent_comm]
+
+/-- Dispatching attack detection for pawns uses pawn attacks. -/
+@[simp] theorem pieceAttacksSquare_pawn
+    (board : Board) (src dst : Square) (color : Color) :
+    pieceAttacksSquare board src { color, kind := .pawn } dst =
+      pawnAttacksSquare color src dst := rfl
+
+/-- Dispatching attack detection for knights uses knight attacks. -/
+@[simp] theorem pieceAttacksSquare_knight
+    (board : Board) (src dst : Square) (color : Color) :
+    pieceAttacksSquare board src { color, kind := .knight } dst =
+      knightAttacksSquare src dst := rfl
+
+/-- Dispatching attack detection for bishops uses bishop attacks. -/
+@[simp] theorem pieceAttacksSquare_bishop
+    (board : Board) (src dst : Square) (color : Color) :
+    pieceAttacksSquare board src { color, kind := .bishop } dst =
+      bishopAttacksSquare board src dst := rfl
+
+/-- Dispatching attack detection for rooks uses rook attacks. -/
+@[simp] theorem pieceAttacksSquare_rook
+    (board : Board) (src dst : Square) (color : Color) :
+    pieceAttacksSquare board src { color, kind := .rook } dst =
+      rookAttacksSquare board src dst := rfl
+
+/-- Dispatching attack detection for queens uses queen attacks. -/
+@[simp] theorem pieceAttacksSquare_queen
+    (board : Board) (src dst : Square) (color : Color) :
+    pieceAttacksSquare board src { color, kind := .queen } dst =
+      queenAttacksSquare board src dst := rfl
+
+/-- Dispatching attack detection for kings uses king attacks. -/
+@[simp] theorem pieceAttacksSquare_king
+    (board : Board) (src dst : Square) (color : Color) :
+    pieceAttacksSquare board src { color, kind := .king } dst =
+      kingAttacksSquare src dst := rfl
+
+/-- No square is attacked by any color on the empty board. -/
+@[simp] theorem isSquareAttackedBy_empty (color : Color) (dst : Square) :
+    isSquareAttackedBy Board.empty color dst = false := by
+  simp [isSquareAttackedBy, Board.empty, Board.get]
+
+/-- No square is attacked on the empty board. -/
+@[simp] theorem isSquareAttacked_empty (dst : Square) :
+    isSquareAttacked Board.empty dst = false := by
+  simp [isSquareAttacked]
 
 end Api
 

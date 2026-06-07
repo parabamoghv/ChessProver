@@ -1,6 +1,9 @@
 name = "chess"
 version = "0.1.0"
-defaultTargets = ["Chess"]
+defaultTargets = ["Chess", "Test"]
 
 [[lean_lib]]
 name = "Chess"
+
+[[lean_lib]]
+name = "Test"
