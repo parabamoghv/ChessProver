@@ -288,7 +288,7 @@ def renderLegalMoveError : LegalMoveError → String
   | .pseudoLegalError error => renderPseudoLegalMoveError error
   | .wrongTurn => "That piece does not belong to the side to move."
   | .invalidCastlingRight => "That castling right is no longer available."
-  | .invalidEnPassantPrivilege => "That en-passant capture is not currently available."
+  | .invalidEnPassantTarget => "That en-passant capture is not currently available."
   | .kingPassesThroughCheck => "Castling through check is not legal."
   | .kingLeftInCheck => "That move leaves the moving side in check."
 
@@ -304,9 +304,390 @@ def renderGameResult : GameResult → String
   | .threefoldRepetition => "Draw by threefold repetition."
   | .fiftyMoveRule => "Draw by the fifty-move rule."
 
+section Fen
+
+/-- Errors produced by full FEN parsing. -/
+inductive FenError where
+  /-- A FEN string did not contain exactly six fields. -/
+  | invalidFieldCount (count : Nat)
+  /-- The board-placement field did not contain exactly eight ranks. -/
+  | invalidRankCount (count : Nat)
+  /-- A rank did not expand to exactly eight files. -/
+  | invalidRankLength (rank : String) (length : Nat)
+  /-- A board-placement character was not a valid FEN piece or empty digit. -/
+  | invalidBoardChar (char : Char)
+  /-- A FEN empty-square digit was invalid. -/
+  | invalidEmptyDigit (char : Char)
+  /-- The side-to-move field was not `w` or `b`. -/
+  | invalidActiveColor (input : String)
+  /-- The castling-rights field was malformed. -/
+  | invalidCastlingRights (input : String)
+  /-- The en-passant field was not `-` or a valid square. -/
+  | invalidEnPassantTarget (input : String)
+  /-- The halfmove-clock field was not a natural number. -/
+  | invalidHalfmoveClock (input : String)
+  /-- The fullmove-number field was not a positive natural number. -/
+  | invalidFullmoveNumber (input : String)
+  deriving Repr, DecidableEq
+
+/-- A fully parsed FEN record before conversion to the engine's `Game` type. -/
+structure ParsedFen where
+  /-- Board placement from the first FEN field. -/
+  board : Board
+  /-- Active color from the second FEN field. -/
+  turn : Color
+  /-- Castling rights from the third FEN field. -/
+  castlingRights : CastlingRights
+  /-- Raw en-passant target from the fourth FEN field. -/
+  enPassantTarget : Option Square
+  /-- Halfmove clock from the fifth FEN field. -/
+  halfmoveClock : Nat
+  /-- Fullmove number from the sixth FEN field. Parsed but not stored in `Game`. -/
+  fullmoveNumber : Nat
+  deriving Repr, DecidableEq
+
+/-- Parse a FEN piece character. -/
+def parseFenPieceChar : Char → Except FenError Piece
+  | 'K' => Except.ok { color := .white, kind := .king }
+  | 'Q' => Except.ok { color := .white, kind := .queen }
+  | 'R' => Except.ok { color := .white, kind := .rook }
+  | 'B' => Except.ok { color := .white, kind := .bishop }
+  | 'N' => Except.ok { color := .white, kind := .knight }
+  | 'P' => Except.ok { color := .white, kind := .pawn }
+  | 'k' => Except.ok { color := .black, kind := .king }
+  | 'q' => Except.ok { color := .black, kind := .queen }
+  | 'r' => Except.ok { color := .black, kind := .rook }
+  | 'b' => Except.ok { color := .black, kind := .bishop }
+  | 'n' => Except.ok { color := .black, kind := .knight }
+  | 'p' => Except.ok { color := .black, kind := .pawn }
+  | char => Except.error (.invalidBoardChar char)
+
+/-- Parse a FEN empty-square digit. -/
+def parseFenEmptyDigit : Char → Except FenError Nat
+  | '1' => Except.ok 1
+  | '2' => Except.ok 2
+  | '3' => Except.ok 3
+  | '4' => Except.ok 4
+  | '5' => Except.ok 5
+  | '6' => Except.ok 6
+  | '7' => Except.ok 7
+  | '8' => Except.ok 8
+  | char => Except.error (.invalidEmptyDigit char)
+
+/-- Whether a character is a FEN empty-square digit. -/
+def isFenEmptyDigit : Char → Bool
+  | '1' => true
+  | '2' => true
+  | '3' => true
+  | '4' => true
+  | '5' => true
+  | '6' => true
+  | '7' => true
+  | '8' => true
+  | _ => false
+
+/-- Parse one FEN rank into the supplied board. -/
+def parseFenRankChars
+    (rankText : String) (rank : Nat) :
+    List Char → Nat → Bool → Board → Except FenError Board
+  | [], file, _, board =>
+      if file = 8 then
+        Except.ok board
+      else
+        Except.error (.invalidRankLength rankText file)
+  | char :: chars, file, previousWasDigit, board =>
+      if isFenEmptyDigit char then
+        if previousWasDigit then
+          Except.error (.invalidEmptyDigit char)
+        else
+          match parseFenEmptyDigit char with
+          | Except.error error => Except.error error
+          | Except.ok emptyCount =>
+              let nextFile := file + emptyCount
+              if nextFile ≤ 8 then
+                parseFenRankChars rankText rank chars nextFile true board
+              else
+                Except.error (.invalidRankLength rankText nextFile)
+      else
+        match parseFenPieceChar char with
+        | Except.error error => Except.error error
+        | Except.ok piece =>
+            match Square.ofNat? file rank with
+            | none => Except.error (.invalidRankLength rankText (file + 1))
+            | some square =>
+                parseFenRankChars rankText rank chars (file + 1) false
+                  (board.set square (some piece))
+
+/-- Parse one FEN rank into the supplied board. -/
+def parseFenRank (rankText : String) (rank : Nat) (board : Board) :
+    Except FenError Board :=
+  parseFenRankChars rankText rank rankText.toList 0 false board
+
+/-- Parse the board-placement field of a full FEN string. -/
+def parseFenBoard (input : String) : Except FenError Board :=
+  match input.splitOn "/" with
+  | [rank8, rank7, rank6, rank5, rank4, rank3, rank2, rank1] =>
+      match parseFenRank rank8 7 Board.empty with
+      | Except.error error => Except.error error
+      | Except.ok board =>
+          match parseFenRank rank7 6 board with
+          | Except.error error => Except.error error
+          | Except.ok board =>
+              match parseFenRank rank6 5 board with
+              | Except.error error => Except.error error
+              | Except.ok board =>
+                  match parseFenRank rank5 4 board with
+                  | Except.error error => Except.error error
+                  | Except.ok board =>
+                      match parseFenRank rank4 3 board with
+                      | Except.error error => Except.error error
+                      | Except.ok board =>
+                          match parseFenRank rank3 2 board with
+                          | Except.error error => Except.error error
+                          | Except.ok board =>
+                              match parseFenRank rank2 1 board with
+                              | Except.error error => Except.error error
+                              | Except.ok board => parseFenRank rank1 0 board
+  | ranks => Except.error (.invalidRankCount ranks.length)
+
+/-- Parse the active-color FEN field. -/
+def parseFenActiveColor : String → Except FenError Color
+  | "w" => Except.ok .white
+  | "b" => Except.ok .black
+  | input => Except.error (.invalidActiveColor input)
+
+/-- Add one castling-right character to the accumulated rights. -/
+def addFenCastlingRight
+    (input : String) (rights : CastlingRights) : Char → Except FenError CastlingRights
+  | 'K' =>
+      if rights.whiteKingside then
+        Except.error (.invalidCastlingRights input)
+      else
+        Except.ok { rights with whiteKingside := true }
+  | 'Q' =>
+      if rights.whiteQueenside then
+        Except.error (.invalidCastlingRights input)
+      else
+        Except.ok { rights with whiteQueenside := true }
+  | 'k' =>
+      if rights.blackKingside then
+        Except.error (.invalidCastlingRights input)
+      else
+        Except.ok { rights with blackKingside := true }
+  | 'q' =>
+      if rights.blackQueenside then
+        Except.error (.invalidCastlingRights input)
+      else
+        Except.ok { rights with blackQueenside := true }
+  | _ => Except.error (.invalidCastlingRights input)
+
+/-- Parse castling rights after the no-rights case has been excluded. -/
+def parseFenCastlingRightsChars
+    (input : String) : List Char → CastlingRights → Except FenError CastlingRights
+  | [], rights => Except.ok rights
+  | char :: chars, rights =>
+      match addFenCastlingRight input rights char with
+      | Except.error error => Except.error error
+      | Except.ok rights => parseFenCastlingRightsChars input chars rights
+
+/-- Parse the castling-rights FEN field. -/
+def parseFenCastlingRights (input : String) : Except FenError CastlingRights :=
+  if input = "-" then
+    Except.ok CastlingRights.empty
+  else if input = "" then
+    Except.error (.invalidCastlingRights input)
+  else
+    parseFenCastlingRightsChars input input.toList CastlingRights.empty
+
+/-- Parse a lowercase FEN file character. -/
+def parseFenFileChar : Char → Except FenError BoardIndex
+  | 'a' => Except.ok 0
+  | 'b' => Except.ok 1
+  | 'c' => Except.ok 2
+  | 'd' => Except.ok 3
+  | 'e' => Except.ok 4
+  | 'f' => Except.ok 5
+  | 'g' => Except.ok 6
+  | 'h' => Except.ok 7
+  | _ => Except.error (.invalidEnPassantTarget "")
+
+/-- Parse a FEN en-passant target square. -/
+def parseFenEnPassantSquare (input : String) : Except FenError Square :=
+  match input.toList with
+  | [fileChar, rankChar] =>
+      match parseFenFileChar fileChar with
+      | Except.error _ => Except.error (.invalidEnPassantTarget input)
+      | Except.ok file =>
+          match parseRankChar rankChar with
+          | Except.error _ => Except.error (.invalidEnPassantTarget input)
+          | Except.ok rank => Except.ok { file, rank }
+  | _ => Except.error (.invalidEnPassantTarget input)
+
+/-- Parse the raw en-passant FEN field. -/
+def parseFenEnPassantTarget : String → Except FenError (Option Square)
+  | "-" => Except.ok none
+  | input =>
+      match parseFenEnPassantSquare input with
+      | Except.error error => Except.error error
+      | Except.ok square => Except.ok (some square)
+
+/-- Parse one decimal digit. -/
+def parseDecimalDigit? : Char → Option Nat
+  | '0' => some 0
+  | '1' => some 1
+  | '2' => some 2
+  | '3' => some 3
+  | '4' => some 4
+  | '5' => some 5
+  | '6' => some 6
+  | '7' => some 7
+  | '8' => some 8
+  | '9' => some 9
+  | _ => none
+
+/-- Parse decimal digits into a natural number. -/
+def parseNatDigits? : List Char → Nat → Option Nat
+  | [], acc => some acc
+  | char :: chars, acc =>
+      match parseDecimalDigit? char with
+      | none => none
+      | some digit => parseNatDigits? chars (10 * acc + digit)
+
+/-- Parse a nonempty decimal natural number. -/
+def parseFenNat? (input : String) : Option Nat :=
+  match input.toList with
+  | [] => none
+  | chars => parseNatDigits? chars 0
+
+/-- Parse the halfmove-clock FEN field. -/
+def parseFenHalfmoveClock (input : String) : Except FenError Nat :=
+  match parseFenNat? input with
+  | some value => Except.ok value
+  | none => Except.error (.invalidHalfmoveClock input)
+
+/-- Parse the positive fullmove-number FEN field. -/
+def parseFenFullmoveNumber (input : String) : Except FenError Nat :=
+  match parseFenNat? input with
+  | some 0 => Except.error (.invalidFullmoveNumber input)
+  | some value => Except.ok value
+  | none => Except.error (.invalidFullmoveNumber input)
+
+/-- Split FEN text into fields, ignoring repeated spaces at the command boundary. -/
+def fenFields (input : String) : List String :=
+  input.splitOn " " |>.filter fun field => field != ""
+
+/-- Parse a complete six-field FEN string. -/
+def parseFen (input : String) : Except FenError ParsedFen :=
+  match fenFields input with
+  | [boardText, turnText, castlingText, enPassantText, halfmoveText, fullmoveText] =>
+      match parseFenBoard boardText with
+      | Except.error error => Except.error error
+      | Except.ok board =>
+          match parseFenActiveColor turnText with
+          | Except.error error => Except.error error
+          | Except.ok turn =>
+              match parseFenCastlingRights castlingText with
+              | Except.error error => Except.error error
+              | Except.ok castlingRights =>
+                  match parseFenEnPassantTarget enPassantText with
+                  | Except.error error => Except.error error
+                  | Except.ok enPassantTarget =>
+                      match parseFenHalfmoveClock halfmoveText with
+                      | Except.error error => Except.error error
+                      | Except.ok halfmoveClock =>
+                          match parseFenFullmoveNumber fullmoveText with
+                          | Except.error error => Except.error error
+                          | Except.ok fullmoveNumber =>
+                              Except.ok
+                                { board
+                                  turn
+                                  castlingRights
+                                  enPassantTarget
+                                  halfmoveClock
+                                  fullmoveNumber }
+  | fields => Except.error (.invalidFieldCount fields.length)
+
+/--
+Normalize a raw FEN en-passant target to the engine invariant.
+
+The engine stores a target only when the side to move has an actual adjacent
+pawn able to use it.
+-/
+def normalizeFenEnPassantTarget
+    (board : Board) (turn : Color) : Option Square → Option Square
+  | none => none
+  | some target =>
+      let movedColor := turn.other
+      match target.offset? 0 (Movement.pawnForwardDelta movedColor) with
+      | none => none
+      | some capturedPawn =>
+          if decide (board.get capturedPawn = some { color := movedColor, kind := .pawn }) &&
+              Legal.hasEnPassantCapturer board movedColor capturedPawn then
+            some target
+          else
+            none
+
+/-- Convert a parsed FEN record into a fresh game. -/
+def ParsedFen.toGame (fen : ParsedFen) : Game :=
+  let state : GameState :=
+    { board := fen.board
+      turn := fen.turn
+      castlingRights := fen.castlingRights
+      enPassantTarget :=
+        normalizeFenEnPassantTarget fen.board fen.turn fen.enPassantTarget }
+  { current := state
+    history := [state]
+    halfmoveClock := fen.halfmoveClock }
+
+/-- Parse a complete FEN string into a fresh game. -/
+def parseFenGame (input : String) : Except FenError Game :=
+  match parseFen input with
+  | Except.error error => Except.error error
+  | Except.ok fen => Except.ok fen.toGame
+
+/-- Render a FEN parser error for users. -/
+def renderFenError : FenError → String
+  | .invalidFieldCount count =>
+      "Invalid FEN: expected six fields, found " ++ toString count ++ "."
+  | .invalidRankCount count =>
+      "Invalid FEN board: expected eight ranks, found " ++ toString count ++ "."
+  | .invalidRankLength rank length =>
+      "Invalid FEN rank `" ++ rank ++ "`; expanded length is " ++ toString length ++ "."
+  | .invalidBoardChar char =>
+      "Invalid FEN board character `" ++ String.singleton char ++ "`."
+  | .invalidEmptyDigit char =>
+      "Invalid FEN empty-square digit `" ++ String.singleton char ++ "`."
+  | .invalidActiveColor input =>
+      "Invalid FEN active color `" ++ input ++ "`; expected w or b."
+  | .invalidCastlingRights input =>
+      "Invalid FEN castling rights `" ++ input ++ "`."
+  | .invalidEnPassantTarget input =>
+      "Invalid FEN en-passant target `" ++ input ++ "`; expected - or a square like e3."
+  | .invalidHalfmoveClock input =>
+      "Invalid FEN halfmove clock `" ++ input ++ "`."
+  | .invalidFullmoveNumber input =>
+      "Invalid FEN fullmove number `" ++ input ++ "`."
+
+/-- Extract the payload from a `fen <full fen>` command. -/
+def fenCommandPayload? (input : String) : Option String :=
+  match input.toList with
+  | 'f' :: 'e' :: 'n' :: ' ' :: chars => some (String.ofList chars)
+  | _ => none
+
+/-- Parse a `fen <full fen>` command into a fresh game, if the input is such a command. -/
+def runFenCommand? (input : String) : Option (Except String Game) :=
+  match fenCommandPayload? input with
+  | none => none
+  | some fenText =>
+      match parseFenGame fenText with
+      | Except.error error => some (Except.error (renderFenError error))
+      | Except.ok game => some (Except.ok game)
+
+end Fen
+
 /-- Help text for interactive commands. -/
 def helpText : String :=
-  "Enter moves like e2e4 or e7e8q. Commands: simple, beautiful, help, quit."
+  "Enter moves like e2e4 or e7e8q. Commands: fen <full FEN>, simple, beautiful, help, quit."
 
 /-- Execute one parsed move in the interactive loop. -/
 def runMoveInput (game : Game) (input : String) : Except String Game :=
@@ -355,12 +736,19 @@ partial def loop (mode : RenderMode) (game : Game) : IO Unit := do
       else if input = "beautiful" then
         loop .beautiful game
       else
-        match runMoveInput game input with
-        | Except.error message =>
+        match runFenCommand? input with
+        | some (Except.error message) =>
             IO.println message
             loop mode game
-        | Except.ok next =>
+        | some (Except.ok next) =>
             loop mode next
+        | none =>
+            match runMoveInput game input with
+            | Except.error message =>
+                IO.println message
+                loop mode game
+            | Except.ok next =>
+                loop mode next
 
 /-- Start the interactive command-line chess player. -/
 def main : IO Unit := do

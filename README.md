@@ -17,21 +17,21 @@ architecture, move layers, proof roadmap, CLI plan, and future theory goals.
 The core engine is in place: finite board coordinates, pieces,
 function-valued boards, raw moves, move effects, deterministic execution,
 game-state context, pseudo-legal validation, legal validation, legal move
-enumeration, game status, play history, threefold repetition, and the
-fifty-move rule.
+enumeration, game status, play history, threefold repetition, the fifty-move
+rule, and a playable command-line loop.
 
 Next goals:
 
-1. Add CLI parsing and board rendering.
-2. Build a simple two-player command-line loop around `Game.playMove`.
+1. Continue hardening the CLI boundary with more parser/render tests.
+2. Add more theory around game history and legal move preservation.
 
 ## Current Development
 
 The engine is being built from a proof-friendly foundation. The current
 completed layers are geometry, pieces, board operations, move intent, move
 execution, movement predicates, game-state vocabulary, pseudo-legal validation,
-legal move validation, game/play history, terminal results, and executable
-mate smoke tests.
+legal move validation, game/play history, terminal results, CLI parsing/rendering,
+full exact FEN setup, and executable smoke tests.
 
 ```lean
 abbrev BoardIndex := Fin 8
@@ -55,13 +55,13 @@ Implemented engine files:
   interpreted-effect execution, with square-level API lemmas;
 - `Movement.lean`: shared board-local movement and attack-shape predicates for
   pawns, pieces, classical castling shape, and square-control checks;
-- `GameState.lean`: castling rights, en-passant privilege, the current chess
+- `GameState.lean`: castling rights, the normalized en-passant target, the current chess
   position state, and `GameState.initial`, with `Repr` and `DecidableEq`;
 - `PseudoLegal.lean`: board-local move validation, pseudo-legal certificates,
   movement-shape errors, and first source-piece API lemmas, refactored through
   `Movement.lean`;
 - `Legal.lean`: game-state-local legal validation, including turn, castling
-  rights, en-passant privilege, castling king-path safety, king safety after the
+  rights, en-passant target matching, castling king-path safety, king safety after the
   move, legal certificates, `applyLegalMove`, legal move enumeration, check,
   checkmate, and stalemate;
 - `Game.lean`: played-game history, threefold repetition, fifty-move rule,
@@ -77,6 +77,20 @@ Executable tests:
 
 - `Test/ScholarsMate.lean`: Scholar's Mate ends in checkmate for White;
 - `Test/FoolsMate.lean`: Fool's Mate ends in checkmate for Black.
+- `Test/CLI.lean`: move parsing, board rendering, and full FEN setup.
+- `Test/EnPassant.lean`: normalized en-passant targets and en-passant capture.
+
+Run the interactive CLI with:
+
+```bash
+lake exe chess
+```
+
+Inside the CLI, load a full FEN position with:
+
+```text
+fen rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1
+```
 
 Run everything with:
 
@@ -94,13 +108,13 @@ This README is the public-facing overview, while `Roadmap.md` remains the
 working checklist.
 
 Pseudo-legal validation is board-local. Legal validation uses game state for
-turn, castling rights, en-passant privilege, castling path safety, and king
+turn, castling rights, en-passant target matching, castling path safety, and king
 safety. The current attack/control predicates live in `Movement.lean`; a
 separate `Attack.lean` can still be added later if the attack API grows large.
 
 `MoveEffect` is intentionally board-only: it describes how to update the board,
 not how to update the whole `GameState`. State consequences such as castling
-rights, en-passant privilege, and turn switching are handled by legal/state
+rights, en-passant target updates, and turn switching are handled by legal/state
 update. Play-level consequences such as repetition history and halfmove clocks
 are handled by `Game.playMove`.
 

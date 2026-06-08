@@ -8,7 +8,7 @@ The project has four main phases:
 
 - [ ] engine core;
 - [ ] engine API and basic proofs;
-- [ ] CLI parser and playable command-line interface;
+- [x] CLI parser and playable command-line interface;
 - [ ] deeper theory, including mate-in-n and endgame theory.
 
 This document focuses first on the engine.
@@ -78,8 +78,8 @@ Conceptually:
 - `Movement.lean` defines reusable movement, attack-shape, pawn-march,
   castling-shape, and square-control predicates;
 - `PseudoLegal.lean` checks board-local movement and shape rules only;
-- `GameState.lean` defines stateful chess data such as turn and privileges;
-- `Legal.lean` checks stateful legality: turn, castling rights, en passant rights,
+- `GameState.lean` defines stateful chess data such as turn and castling/en-passant state;
+- `Legal.lean` checks stateful legality: turn, castling rights, en-passant target matching,
   king safety, legal move enumeration, checkmate, and stalemate;
 - `Game.lean` defines played games, history, repetition, fifty-move status,
   terminal results, and `Game.playMove`;
@@ -100,7 +100,7 @@ Pseudo-legal validation is board-local. Legal validation is game-state-local.
 Consequences:
 
 - en passant can be a pseudo-legal move when the board has the en-passant shape; the
-  matching en-passant privilege is checked only in `Legal.lean`;
+  matching en-passant target is checked only in `Legal.lean`;
 - castling can be a pseudo-legal move when the board has the castling shape; castling
   rights and king-safety along the path are checked only in `Legal.lean`;
 - moving the wrong color is not a `PseudoLegalMoveError`; it is a
@@ -267,10 +267,11 @@ Suggested move names:
 - [x] `Move`: raw user/engine move intent;
 - [x] `MoveEffect`: the validated execution effect inferred from board shape;
 - [x] `CastleSide`: kingside or queenside;
-- [x] `EnPassantPrivilege`: game-state permission to perform one en-passant capture;
+- [x] `enPassantTarget : Option Square`: normalized game-state target for an
+  actually available en-passant capture;
 - [x] `PseudoLegalMove`: a certificate that a move satisfies piece movement and board
   shape rules;
-- [x] `LegalMove`: a certificate that a pseudo-legal move also satisfies state privileges
+- [x] `LegalMove`: a certificate that a pseudo-legal move also satisfies state rules
   and king safety.
 
 ### Move Execution
@@ -416,7 +417,7 @@ Pseudo-legal move checks:
 - [x] en passant shape holds: pawn on fifth rank, diagonal move to empty square,
   opponent pawn adjacent on the source rank.
 
-This layer should not mention turn, castling rights, en passant rights, check,
+This layer should not mention turn, castling rights, en-passant targets, check,
 checkmate, or draw rules. It should define movement and board-shape validity.
 
 Piece-specific validation should be considered:
@@ -486,7 +487,7 @@ structure GameState where
   board : Board
   turn : Color
   castlingRights : CastlingRights
-  enPassant : Option EnPassantPrivilege
+  enPassantTarget : Option Square
 ```
 
 `GameState` is the repetition key: if the same `GameState` occurs three times,
@@ -498,26 +499,26 @@ State components:
 - [x] board;
 - [x] side to move;
 - [x] castling rights;
-- [x] en-passant privilege;
+- [x] normalized en-passant target;
 - [x] `Repr GameState`;
 - [x] `DecidableEq GameState`.
 - [x] `GameState.initial` built from `Board.initial`.
 
 ### Legal Moves
 
-Legal moves are pseudo-legal moves plus stateful privilege and king-safety rules.
+Legal moves are pseudo-legal moves plus stateful castling/en-passant and king-safety rules.
 
 Legal/state update is responsible for consequences that are not board effects,
-including switching turns, updating castling rights, clearing or creating
-en-passant privilege, and later updating any play-record counters.
+including switching turns, updating castling rights, clearing or creating the
+normalized en-passant target, and later updating any play-record counters.
 
 Legal-move checks:
 
 - [x] source piece has the side whose turn it is;
 - [x] if the move is castling, the moving side must have the relevant castling
   right;
-- [x] if the move is en passant, the move must match the current en-passant
-  privilege;
+- [x] if the move is en passant, the move destination must match the current
+  en-passant target;
 - [x] while castling, the king must not start on, cross, or land on an attacked
   square;
 - [x] after applying the move, the moving side's king must not be under attack.
@@ -537,7 +538,7 @@ validateLegalMove game move := do
   let pseudo ← validatePseudoLegalMove game.board move
   checkTurn game.turn pseudo.piece
   checkCastlingRights game pseudo
-  checkEnPassantPrivilege game pseudo
+  checkEnPassantTarget game pseudo
   checkKingSafety game pseudo
 ```
 
@@ -561,9 +562,9 @@ Current legal-state updates:
 - [x] turn flips after a legal move;
 - [x] castling rights are removed after king moves, rook moves from a home
   square, or a rook is captured on a home square;
-- [x] en-passant privilege is created only after a pawn double march with at
+- [x] an en-passant target is created only after a pawn double march with at
   least one adjacent opponent pawn able to capture;
-- [x] otherwise en-passant privilege is cleared.
+- [x] otherwise the en-passant target is cleared.
 
 Check, checkmate, and stalemate are expressed using attack detection and legal
 moves, not baked into the lower movement layer.
@@ -632,6 +633,9 @@ Executable Lean tests live under `Test/` and are built by Lake.
   line, and checks `Game.result? = some (.checkmate .white)`;
 - [x] `Test.FoolsMate`: starts from `Game.initial`, plays Fool's Mate, and
   checks `Game.result? = some (.checkmate .black)`.
+- [x] `Test.EnPassant`: checks normalized en-passant target creation, clearing,
+  and capture execution.
+- [x] `Test.CLI`: checks move parsing, simple rendering, and full exact FEN setup.
 
 ## Phase 3: CLI Parser and Player
 
@@ -639,20 +643,34 @@ The CLI should be a boundary layer around the pure engine.
 
 Parser responsibilities:
 
-- [ ] parse square notation like `e4`;
-- [ ] parse moves like `e2e4`;
-- [ ] parse promotion suffixes like `e7e8q`;
-- [ ] reject off-board notation before it reaches the engine;
-- [ ] eventually support FEN or another custom-position format.
+- [x] parse square notation like `e4`;
+- [x] parse moves like `e2e4`;
+- [x] parse promotion suffixes like `e7e8q`;
+- [x] reject off-board notation before it reaches the engine;
+- [x] support full exact FEN through `fen <full FEN>`.
+
+FEN support:
+
+- [x] parse all six FEN fields;
+- [x] board placement starts at `a8`, proceeds file-right, then rank-down;
+- [x] empty squares use only digits `1` through `8`; dots are rejected;
+- [x] active color is `w` or `b`;
+- [x] castling rights are `KQkq`-style or `-`;
+- [x] en-passant field is `-` or a valid square;
+- [x] raw FEN en-passant targets are normalized into `GameState.enPassantTarget`,
+  storing `some target` only when the side to move has an actual adjacent pawn
+  able to capture;
+- [x] halfmove clock is stored in `Game.halfmoveClock`;
+- [x] fullmove number is parsed and checked positive, but not stored yet.
 
 Player responsibilities:
 
-- [ ] render the board;
-- [ ] show side to move;
+- [x] render the board;
+- [x] show side to move;
 - [ ] show legal moves from `Legal.legalMoves`;
-- [ ] apply moves through `Game.playMove`;
-- [ ] display legal and game errors;
-- [ ] display terminal results from `Game.result?`.
+- [x] apply moves through `Game.playMove`;
+- [x] display legal and game errors;
+- [x] display terminal results from `Game.result?`.
 
 The CLI should not contain chess rules.
 

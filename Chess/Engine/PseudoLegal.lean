@@ -38,7 +38,7 @@ inductive PseudoLegalMoveError where
 A certificate that a move is pseudo-legal on a board.
 
 This is board-local: it records the source piece and interpreted move effect,
-but does not know whose turn it is, whether castling/en-passant privileges are
+but does not know whose turn it is, whether castling rights or en-passant targets are
 available, or whether the move leaves a king under attack.
 -/
 structure PseudoLegalMove where

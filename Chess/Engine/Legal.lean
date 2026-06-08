@@ -45,8 +45,8 @@ inductive LegalMoveError where
   | wrongTurn
   /-- A castling move was attempted after the relevant right had been lost. -/
   | invalidCastlingRight
-  /-- An en-passant move did not match the current en-passant privilege. -/
-  | invalidEnPassantPrivilege
+  /-- An en-passant move did not match the current en-passant target. -/
+  | invalidEnPassantTarget
   /-- A castling king starts on, crosses, or lands on a square attacked now. -/
   | kingPassesThroughCheck
   /-- After the move is applied, at least one moving-side king is attacked. -/
@@ -100,12 +100,12 @@ def castleSide? (move : Move) : Option CastleSide :=
   else
     none
 
-/-- Whether a move effect is an en-passant capture allowed by this game state. -/
-def enPassantPrivilegeOk (game : GameState) (move : Move) (effect : MoveEffect) : Bool :=
+/-- Whether a move effect is an en-passant capture allowed by this game state. (If en passant then target ok) -/
+def enPassantTargetOk (game : GameState) (move : Move) (effect : MoveEffect) : Bool :=
   match effect with
-  | .enPassant capturedPawn =>
-      match game.enPassant with
-      | some ep => ep.allowsMove move capturedPawn
+  | .enPassant _ =>
+      match game.enPassantTarget with
+      | some target => decide (move.dst = target)
       | none => false
   | _ => true
 
@@ -151,34 +151,38 @@ def nextCastlingRights (game : GameState) (pseudo : PseudoLegalMove) : CastlingR
 def hasOpponentPawn (board : Board) (color : Color) (square : Square) : Bool :=
   board.get square = some { color := color.other, kind := .pawn }
 
-/--
-Compute the next en-passant privilege.
+/-- Whether an adjacent opponent pawn can use an en-passant target. -/
+-- Think: We can redefine this using `enPassantTarget` instead of `capturedPawn`. We need to do offset by -1 and forward delta for queenside, and offset by +1 and forward delta for kingside. Reason: We use enPassantTarget everywhere so we dont need to recalculate caturedPawn.
+def hasEnPassantCapturer (board : Board) (color : Color) (capturedPawn : Square) : Bool :=
+  let queenSideCapturer :=
+    match capturedPawn.offset? (-1) 0 with
+    | some square => hasOpponentPawn board color square
+    | none => false
+  let kingSideCapturer :=
+    match capturedPawn.offset? 1 0 with
+    | some square => hasOpponentPawn board color square
+    | none => false
+  queenSideCapturer || kingSideCapturer
 
-A double pawn march creates a privilege only when at least one adjacent opponent
-pawn can actually use it; all other legal moves clear the privilege.
+/--
+Compute the next en-passant target square.
+
+A double pawn march stores a target only when at least one adjacent opponent pawn
+can actually use it; all other legal moves clear the target.
 -/
 def nextEnPassant
     (game : GameState) (nextBoard : Board) (pseudo : PseudoLegalMove) :
-    Option EnPassantPrivilege :=
+    Option Square :=
   if pseudo.piece.kind = .pawn &&
       Movement.pawnDoubleMarch game.board pseudo.piece.color pseudo.move.src pseudo.move.dst then
     match pseudo.move.src.offset? 0 (Movement.pawnForwardDelta pseudo.piece.color) with
     | some target =>
         let capturedPawn := pseudo.move.dst
-        let queenSideCapturer :=
-          match capturedPawn.offset? (-1) 0 with
-          | some square => hasOpponentPawn nextBoard pseudo.piece.color square
-          | none => false
-        let kingSideCapturer :=
-          match capturedPawn.offset? 1 0 with
-          | some square => hasOpponentPawn nextBoard pseudo.piece.color square
-          | none => false
-        let ep : EnPassantPrivilege :=
-          { target
-            capturedPawn
-            queenSideCapturer
-            kingSideCapturer }
-        if ep.hasAnyCapturer then some ep else none
+        -- Think: Assuming we redefine the above, we can directly use target. We dont even have to use nextBoard. We use hasEnPassantCapturer game.board pseudo.piece.color target.
+        if hasEnPassantCapturer nextBoard pseudo.piece.color capturedPawn then
+          some target
+        else
+          none
     | none => none
   else
     none
@@ -189,7 +193,8 @@ def nextState (game : GameState) (pseudo : PseudoLegalMove) : GameState :=
   { board := nextBoard
     turn := game.turn.other
     castlingRights := nextCastlingRights game pseudo
-    enPassant := nextEnPassant game nextBoard pseudo }
+    -- Think: Assuming above changes are made, nextEnPassantTarget is just nextEnPassant game pseudo.
+    enPassantTarget := nextEnPassant game nextBoard pseudo }
 
 /-- Lift pseudo-legal validation errors into legal-move errors. -/
 def validatePseudoLegal
@@ -238,13 +243,13 @@ def validateCastlingRight (game : GameState) (pseudo : PseudoLegalMove) :
   else
     throw .invalidCastlingRight
 
-/-- Validate stateful en-passant privilege for a pseudo-legal move. -/
-def validateEnPassantPrivilege (game : GameState) (pseudo : PseudoLegalMove) :
+/-- Validate the stateful en-passant target for a pseudo-legal move. -/
+def validateEnPassantTarget (game : GameState) (pseudo : PseudoLegalMove) :
     Except LegalMoveError Unit :=
-  if enPassantPrivilegeOk game pseudo.move pseudo.effect then
+  if enPassantTargetOk game pseudo.move pseudo.effect then
     pure ()
   else
-    throw .invalidEnPassantPrivilege
+    throw .invalidEnPassantTarget
 
 /-- Validate the extra king-path safety rule for castling. -/
 def validateCastlingKingPath (game : GameState) (pseudo : PseudoLegalMove) :
@@ -269,7 +274,7 @@ def validateLegalMove
           match Legal.validateCastlingRight game pseudo with
           | Except.error error => Except.error error
           | Except.ok _ =>
-              match Legal.validateEnPassantPrivilege game pseudo with
+              match Legal.validateEnPassantTarget game pseudo with
               | Except.error error => Except.error error
               | Except.ok _ =>
                   match Legal.validateCastlingKingPath game pseudo with
@@ -325,7 +330,6 @@ def legalMoves (game : GameState) : List LegalMove :=
     match validateLegalMove game move with
     | Except.ok legal => some legal
     | Except.error _ => none
-
 
 end MoveEnumeration
 

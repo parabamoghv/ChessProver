@@ -106,79 +106,6 @@ end Api
 end CastlingRights
 
 /--
-The current en-passant privilege, if one exists.
-
-The target is the square the capturing pawn lands on, `capturedPawn` is the pawn
-removed by the capture, and the two boolean fields record whether the capturer
-exists on the queenside or kingside adjacent file.
--/
-structure EnPassantPrivilege where
-  /-- The landing square for the en-passant capture. -/
-  target : Square
-  /-- The pawn removed by the en-passant capture. -/
-  capturedPawn : Square
-  /-- Whether the queenside adjacent pawn has the privilege. -/
-  queenSideCapturer : Bool
-  /-- Whether the kingside adjacent pawn has the privilege. -/
-  kingSideCapturer : Bool
-  deriving Repr, DecidableEq
-
-namespace EnPassantPrivilege
-
-/-- Whether at least one pawn has this en-passant privilege. -/
-def hasAnyCapturer (ep : EnPassantPrivilege) : Bool :=
-  ep.queenSideCapturer || ep.kingSideCapturer
-
-/-- The queenside capturer square, if it is on the board. -/
-def queenSideCapturerSquare? (ep : EnPassantPrivilege) : Option Square :=
-  ep.capturedPawn.offset? (-1) 0
-
-/-- The kingside capturer square, if it is on the board. -/
-def kingSideCapturerSquare? (ep : EnPassantPrivilege) : Option Square :=
-  ep.capturedPawn.offset? 1 0
-
-/-- Whether this privilege allows an en-passant capture from `src`. -/
-def allowsCaptureFrom (ep : EnPassantPrivilege) (src : Square) : Bool :=
-  (ep.queenSideCapturer && decide (ep.queenSideCapturerSquare? = some src)) ||
-    (ep.kingSideCapturer && decide (ep.kingSideCapturerSquare? = some src))
-
-/-- Whether this privilege matches the en-passant information in a move. -/
-def allowsMove (ep : EnPassantPrivilege) (move : Move) (capturedPawn : Square) : Bool :=
-  decide (move.dst = ep.target) &&
-    decide (capturedPawn = ep.capturedPawn) &&
-    ep.allowsCaptureFrom move.src
-
-section Api
-
-/-- Without either adjacent capturer, no square is allowed to capture en passant. -/
-@[simp] theorem allowsCaptureFrom_noCapturers
-    (ep : EnPassantPrivilege) (src : Square)
-    (hQueen : ep.queenSideCapturer = false)
-    (hKing : ep.kingSideCapturer = false) :
-    ep.allowsCaptureFrom src = false := by
-  simp only [allowsCaptureFrom, hQueen, hKing, Bool.false_and, Bool.false_or]
-
-/-- A move with the wrong target square is not allowed by this en-passant privilege. -/
-theorem allowsMove_wrongTarget
-    (ep : EnPassantPrivilege) (move : Move) (capturedPawn : Square)
-    (h : move.dst ≠ ep.target) :
-    ep.allowsMove move capturedPawn = false := by
-  unfold allowsMove
-  simp only [h, decide_false, Bool.false_and]
-
-/-- A move with the wrong captured pawn is not allowed by this en-passant privilege. -/
-theorem allowsMove_wrongCapturedPawn
-    (ep : EnPassantPrivilege) (move : Move) {capturedPawn : Square}
-    (h : capturedPawn ≠ ep.capturedPawn) :
-    ep.allowsMove move capturedPawn = false := by
-  unfold allowsMove
-  simp only [h, decide_false, Bool.and_false, Bool.false_and]
-
-end Api
-
-end EnPassantPrivilege
-
-/--
 The current game position together with the state needed by legal-move
 validation.
 
@@ -192,8 +119,11 @@ structure GameState where
   turn : Color
   /-- Historical castling rights for both sides. -/
   castlingRights : CastlingRights
-  /-- The current en-passant privilege, if one exists. -/
-  enPassant : Option EnPassantPrivilege
+  /--
+  The current en-passant target square, if an en-passant capture is actually
+  available to the side to move.
+  -/
+  enPassantTarget : Option Square
   deriving Repr, DecidableEq
 
 
@@ -204,7 +134,7 @@ def initial : GameState :=
   { board := Board.initial
     turn := .white
     castlingRights := CastlingRights.full
-    enPassant := none }
+    enPassantTarget := none }
 
 /-- Replace the board while preserving all other state fields. -/
 def setBoard (game : GameState) (board : Board) : GameState :=
@@ -214,13 +144,13 @@ def setBoard (game : GameState) (board : Board) : GameState :=
 def switchTurn (game : GameState) : GameState :=
   { game with turn := game.turn.other }
 
-/-- Clear the current en-passant privilege. -/
+/-- Clear the current en-passant target. -/
 def clearEnPassant (game : GameState) : GameState :=
-  { game with enPassant := none }
+  { game with enPassantTarget := none }
 
-/-- Set the current en-passant privilege. -/
-def setEnPassant (game : GameState) (ep : EnPassantPrivilege) : GameState :=
-  { game with enPassant := some ep }
+/-- Set the current en-passant target square. -/
+def setEnPassantTarget (game : GameState) (target : Square) : GameState :=
+  { game with enPassantTarget := some target }
 
 /-- Replace castling rights while preserving all other state fields. -/
 def setCastlingRights (game : GameState) (rights : CastlingRights) : GameState :=
@@ -240,9 +170,9 @@ section Api
 @[simp] theorem initial_castlingRights :
     GameState.initial.castlingRights = CastlingRights.full := rfl
 
-/-- There is no en-passant privilege before any move has been played. -/
-@[simp] theorem initial_enPassant :
-    GameState.initial.enPassant = none := rfl
+/-- There is no en-passant target before any move has been played. -/
+@[simp] theorem initial_enPassantTarget :
+    GameState.initial.enPassantTarget = none := rfl
 
 /-- Reading the board after `setBoard` returns the replacement board. -/
 @[simp] theorem board_setBoard (game : GameState) (board : Board) :
@@ -256,9 +186,9 @@ section Api
 @[simp] theorem castlingRights_setBoard (game : GameState) (board : Board) :
     (game.setBoard board).castlingRights = game.castlingRights := rfl
 
-/-- Updating the board preserves the en-passant privilege. -/
-@[simp] theorem enPassant_setBoard (game : GameState) (board : Board) :
-    (game.setBoard board).enPassant = game.enPassant := rfl
+/-- Updating the board preserves the en-passant target. -/
+@[simp] theorem enPassantTarget_setBoard (game : GameState) (board : Board) :
+    (game.setBoard board).enPassantTarget = game.enPassantTarget := rfl
 
 /-- Switching turns changes the side to move to the opposite color. -/
 @[simp] theorem turn_switchTurn (game : GameState) :
@@ -272,18 +202,18 @@ section Api
 @[simp] theorem castlingRights_switchTurn (game : GameState) :
     game.switchTurn.castlingRights = game.castlingRights := rfl
 
-/-- Switching turns preserves the en-passant privilege. -/
-@[simp] theorem enPassant_switchTurn (game : GameState) :
-    game.switchTurn.enPassant = game.enPassant := rfl
+/-- Switching turns preserves the en-passant target. -/
+@[simp] theorem enPassantTarget_switchTurn (game : GameState) :
+    game.switchTurn.enPassantTarget = game.enPassantTarget := rfl
 
-/-- Clearing en-passant rights removes the current privilege. -/
-@[simp] theorem enPassant_clearEnPassant (game : GameState) :
-    game.clearEnPassant.enPassant = none := rfl
+/-- Clearing en-passant state removes the current target. -/
+@[simp] theorem enPassantTarget_clearEnPassant (game : GameState) :
+    game.clearEnPassant.enPassantTarget = none := rfl
 
-/-- Setting en-passant rights stores exactly the supplied privilege. -/
-@[simp] theorem enPassant_setEnPassant
-    (game : GameState) (ep : EnPassantPrivilege) :
-    (game.setEnPassant ep).enPassant = some ep := rfl
+/-- Setting en-passant state stores exactly the supplied target square. -/
+@[simp] theorem enPassantTarget_setEnPassantTarget
+    (game : GameState) (target : Square) :
+    (game.setEnPassantTarget target).enPassantTarget = some target := rfl
 
 /-- Replacing castling rights stores exactly the supplied rights. -/
 @[simp] theorem castlingRights_setCastlingRights

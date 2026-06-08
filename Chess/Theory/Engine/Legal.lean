@@ -245,7 +245,7 @@ theorem pseudoLegal_ok_of_validateLegalMove_ok
               simp [hCastle] at h
           | Except.ok _ =>
               simp [hCastle] at h
-              match hEp : Legal.validateEnPassantPrivilege game pseudo with
+              match hEp : Legal.validateEnPassantTarget game pseudo with
               | Except.error error =>
                   simp [hEp] at h
               | Except.ok _ =>
@@ -288,7 +288,7 @@ theorem turn_eq_of_validateLegalMove_ok
               simp [hCastle] at h
           | Except.ok _ =>
               simp [hCastle] at h
-              match hEp : Legal.validateEnPassantPrivilege game pseudo with
+              match hEp : Legal.validateEnPassantTarget game pseudo with
               | Except.error error =>
                   simp [hEp] at h
               | Except.ok _ =>
@@ -328,7 +328,7 @@ theorem validateCastlingRight_ok_of_validateLegalMove_ok
           | Except.ok u =>
               cases u
               simp [hCastle] at h
-              match hEp : Legal.validateEnPassantPrivilege game pseudo with
+              match hEp : Legal.validateEnPassantTarget game pseudo with
               | Except.error error =>
                   simp [hEp] at h
               | Except.ok _ =>
@@ -346,11 +346,11 @@ theorem validateCastlingRight_ok_of_validateLegalMove_ok
                           rw [← h]
                           exact hCastle
 
-/-- If legal validation succeeds, then en-passant privilege validation also succeeded. -/
-theorem validateEnPassantPrivilege_ok_of_validateLegalMove_ok
+/-- If legal validation succeeds, then en-passant target validation also succeeded. -/
+theorem validateEnPassantTarget_ok_of_validateLegalMove_ok
     {game : GameState} {move : Move} {legal : LegalMove}
     (h : validateLegalMove game move = Except.ok legal) :
-    Legal.validateEnPassantPrivilege game legal.pseudoLegal = Except.ok () := by
+    Legal.validateEnPassantTarget game legal.pseudoLegal = Except.ok () := by
   unfold validateLegalMove Legal.validatePseudoLegal at h
   match hPseudo : validatePseudoLegalMove game.board move with
   | Except.error error =>
@@ -367,7 +367,7 @@ theorem validateEnPassantPrivilege_ok_of_validateLegalMove_ok
               simp [hCastle] at h
           | Except.ok _ =>
               simp [hCastle] at h
-              match hEp : Legal.validateEnPassantPrivilege game pseudo with
+              match hEp : Legal.validateEnPassantTarget game pseudo with
               | Except.error error =>
                   simp [hEp] at h
               | Except.ok u =>
@@ -407,7 +407,7 @@ theorem validateCastlingKingPath_ok_of_validateLegalMove_ok
               simp [hCastle] at h
           | Except.ok _ =>
               simp [hCastle] at h
-              match hEp : Legal.validateEnPassantPrivilege game pseudo with
+              match hEp : Legal.validateEnPassantTarget game pseudo with
               | Except.error error =>
                   simp [hEp] at h
               | Except.ok _ =>
@@ -447,7 +447,7 @@ theorem not_hasKingInCheck_next_of_validateLegalMove_ok
               simp [hCastle] at h
           | Except.ok _ =>
               simp [hCastle] at h
-              match hEp : Legal.validateEnPassantPrivilege game pseudo with
+              match hEp : Legal.validateEnPassantTarget game pseudo with
               | Except.error error =>
                   simp [hEp] at h
               | Except.ok _ =>

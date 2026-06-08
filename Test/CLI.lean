@@ -63,6 +63,82 @@ theorem normalizeInput_trims_preserves_case :
     Chess.CLI.normalizeInput "  E7E8q \r\n" = "E7E8q" := by
   rfl
 
+/-- Whether the standard initial-position FEN parses to the engine's initial game. -/
+def parseFenGameInitialOk : Bool :=
+  match Chess.CLI.parseFenGame
+      "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1" with
+  | Except.ok game => decide (game = Game.initial)
+  | Except.error _ => false
+
+/-- The standard initial-position FEN parses to the engine's initial game. -/
+theorem parseFenGame_initial :
+    parseFenGameInitialOk := by
+  native_decide
+
+/-- A FEN record can set side to move, castling rights, and halfmove clock. -/
+def parsedFenStateFieldsOk : Bool :=
+  match Chess.CLI.parseFenGame
+      "4k3/8/8/8/8/8/8/4K3 b Kq - 17 42" with
+  | Except.ok game =>
+      decide (game.current.turn = .black) &&
+        game.current.castlingRights.whiteKingside &&
+        !game.current.castlingRights.whiteQueenside &&
+        !game.current.castlingRights.blackKingside &&
+        game.current.castlingRights.blackQueenside &&
+        decide (game.halfmoveClock = 17)
+  | Except.error _ => false
+
+/-- FEN state fields are transferred into a fresh game. -/
+theorem parseFenGame_state_fields :
+    parsedFenStateFieldsOk := by
+  native_decide
+
+/-- A FEN en-passant target is normalized away when no pawn can use it. -/
+def fenUnusableEnPassantNormalizesToNone : Bool :=
+  match Chess.CLI.parseFenGame
+      "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1" with
+  | Except.ok game => decide (game.current.enPassantTarget = none)
+  | Except.error _ => false
+
+/-- Unusable FEN en-passant targets are not stored in `GameState`. -/
+theorem parseFenGame_unusable_enPassant_none :
+    fenUnusableEnPassantNormalizesToNone := by
+  native_decide
+
+/-- A FEN en-passant target is stored when an adjacent pawn can use it. -/
+def fenUsableEnPassantStoresTarget : Bool :=
+  match Chess.CLI.parseFenGame
+      "4k3/8/8/8/3pP3/8/8/4K3 b - e3 0 1" with
+  | Except.ok game => decide (game.current.enPassantTarget = some (sq 4 2))
+  | Except.error _ => false
+
+/-- Usable FEN en-passant targets are stored as normalized targets. -/
+theorem parseFenGame_usable_enPassant_some :
+    fenUsableEnPassantStoresTarget := by
+  native_decide
+
+/-- Whether dot empties are rejected in exact FEN board placement. -/
+def parseFenBoardRejectsDots : Bool :=
+  match Chess.CLI.parseFenBoard "......../8/8/8/8/8/8/8" with
+  | Except.error (.invalidBoardChar '.') => true
+  | _ => false
+
+/-- Dot empties are not valid in exact FEN board placement. -/
+theorem parseFenBoard_rejects_dots :
+    parseFenBoardRejectsDots := by
+  native_decide
+
+/-- Whether short ranks are rejected in exact FEN board placement. -/
+def parseFenBoardRejectsShortRank : Bool :=
+  match Chess.CLI.parseFenBoard "7/8/8/8/8/8/8/8" with
+  | Except.error (.invalidRankLength "7" 7) => true
+  | _ => false
+
+/-- FEN ranks must expand to exactly eight files. -/
+theorem parseFenBoard_rejects_short_rank :
+    parseFenBoardRejectsShortRank := by
+  native_decide
+
 /-- The simple renderer shows the initial board with ASCII pieces and dots. -/
 theorem renderBoardSimple_initial :
     Chess.CLI.renderBoardSimple Board.initial =
