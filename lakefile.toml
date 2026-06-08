@@ -7,3 +7,7 @@ name = "Chess"
 
 [[lean_lib]]
 name = "Test"
+
+[[lean_exe]]
+name = "chess"
+root = "Chess.Engine.CLI"
