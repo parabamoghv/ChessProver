@@ -57,25 +57,25 @@ def isThreefoldRepetition (game : Game) : Bool :=
 def isFiftyMoveRule (game : Game) : Bool :=
   decide (game.halfmoveClock >= 100)
 
-/-- Whether the game is terminal under the currently implemented terminal rules. -/
-def isTerminal (game : Game) : Bool :=
-  Legal.isCheckmate game.current ||
-    Legal.isStalemate game.current ||
-    game.isThreefoldRepetition ||
-    game.isFiftyMoveRule
-
 /-- The terminal result, if the game has ended. -/
 def result? (game : Game) : Option GameResult :=
-  if Legal.isCheckmate game.current then
-    some (.checkmate game.current.turn.other)
-  else if Legal.isStalemate game.current then
-    some .stalemate
+  let checked := Legal.inCheck game.current
+  let hasMove := Legal.hasLegalMove game.current
+  if !hasMove then
+    if checked then
+      some (.checkmate game.current.turn.other)
+    else
+      some .stalemate
   else if game.isThreefoldRepetition then
     some .threefoldRepetition
   else if game.isFiftyMoveRule then
     some .fiftyMoveRule
   else
     none
+
+/-- Whether the game is terminal under the currently implemented terminal rules. -/
+def isTerminal (game : Game) : Bool :=
+  game.result?.isSome
 
 /-- Whether the legal move is a pawn move. -/
 def isPawnMove (legal : LegalMove) : Bool :=

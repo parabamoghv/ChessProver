@@ -3,14 +3,73 @@ import Chess.Engine.Piece
 
 namespace Chess
 
-/-- A chess board is a total function from every square to an optional piece. -/
-abbrev Board := Square → Option Piece
+/--
+A chess board is a one-dimensional vector of sixty-four optional pieces.
+
+The cell order follows FEN board order: `a8`, `b8`, ..., `h8`, then `a7`,
+..., down to `h1`.
+-/
+structure Board where
+  /-- The sixty-four board cells in FEN order. -/
+  cells : Vector (Option Piece) 64
+  deriving DecidableEq
 
 namespace Board
 
+/-- The natural FEN-order index of a square: `a8 = 0`, ..., `h1 = 63`. -/
+def fenIndexNat (square : Square) : Nat :=
+  (7 - square.rankNat) * 8 + square.fileNat
+
+/-- The FEN-order index of a square as a bounded index into a 64-cell board. -/
+def fenIndex (square : Square) : Fin 64 :=
+  { val := fenIndexNat square
+    isLt := by
+      unfold fenIndexNat Square.rankNat Square.fileNat BoardIndex.toNat
+      omega }
+
+/-- The square represented by a FEN-order board index. -/
+def squareOfFenIndex (index : Fin 64) : Square :=
+  { file := { val := index.val % 8, isLt := Nat.mod_lt index.val (by decide) }
+    rank := { val := 7 - index.val / 8, isLt := by omega } }
+
+/-- Converting an index to a square and back gives the original index. -/
+theorem fenIndex_squareOfFenIndex (index : Fin 64) :
+    fenIndex (squareOfFenIndex index) = index := by
+  apply Fin.ext
+  unfold fenIndex fenIndexNat squareOfFenIndex Square.rankNat Square.fileNat BoardIndex.toNat
+  simp only
+  omega
+
+/-- Converting a square to a FEN index and back gives the original square. -/
+theorem squareOfFenIndex_fenIndex (square : Square) :
+    squareOfFenIndex (fenIndex square) = square := by
+  cases square
+  rename_i file rank
+  rw [Square.mk.injEq]
+  constructor
+  case left =>
+    apply Fin.ext
+    unfold squareOfFenIndex fenIndex fenIndexNat Square.rankNat Square.fileNat BoardIndex.toNat
+    simp only
+    omega
+  case right =>
+    apply Fin.ext
+    unfold squareOfFenIndex fenIndex fenIndexNat Square.rankNat Square.fileNat BoardIndex.toNat
+    simp only
+    omega
+
+/-- FEN indexing is injective on squares. -/
+theorem fenIndex_injective :
+    Function.Injective fenIndex := by
+  intro square₁ square₂ h
+  calc
+    square₁ = squareOfFenIndex (fenIndex square₁) := (squareOfFenIndex_fenIndex square₁).symm
+    _ = squareOfFenIndex (fenIndex square₂) := by rw [h]
+    _ = square₂ := squareOfFenIndex_fenIndex square₂
+
 /-- The empty board. -/
 def empty : Board :=
-  fun _ => none
+  { cells := Vector.ofFn fun _ => none }
 
 /-- The piece on a standard starting back rank at a given file. -/
 def initialBackRankPiece (color : Color) : BoardIndex → Piece
@@ -25,21 +84,23 @@ def initialBackRankPiece (color : Color) : BoardIndex → Piece
 
 /-- The standard chess starting board. -/
 def initial : Board :=
-  fun square =>
-    match square.rank with
-    | 0 => some (initialBackRankPiece .white square.file)
-    | 1 => some { color := .white, kind := .pawn }
-    | 6 => some { color := .black, kind := .pawn }
-    | 7 => some (initialBackRankPiece .black square.file)
-    | _ => none
+  { cells :=
+      Vector.ofFn fun index =>
+        let square := squareOfFenIndex index
+        match square.rank with
+        | 0 => some (initialBackRankPiece .white square.file)
+        | 1 => some { color := .white, kind := .pawn }
+        | 6 => some { color := .black, kind := .pawn }
+        | 7 => some (initialBackRankPiece .black square.file)
+        | _ => none }
 
 /-- Read the contents of a square. -/
 def get (board : Board) (square : Square) : Option Piece :=
-  board square
+  board.cells.get (fenIndex square)
 
 /-- Set the contents of one square. -/
 def set (board : Board) (square : Square) (piece : Option Piece) : Board :=
-  fun target => if target = square then piece else board target
+  { cells := board.cells.set (fenIndex square).val piece }
 
 /-- Remove any piece from one square. -/
 def remove (board : Board) (square : Square) : Board :=
@@ -118,25 +179,58 @@ theorem ext
     {board₁ board₂ : Board}
     (h : ∀ square, board₁.get square = board₂.get square) :
     board₁ = board₂ := by
-  funext square
-  exact h square
+  cases board₁ with
+  | mk cells₁ =>
+  cases board₂ with
+  | mk cells₂ =>
+  congr
+  apply Vector.ext
+  intro i hi
+  let index : Fin 64 := { val := i, isLt := hi }
+  let square := squareOfFenIndex index
+  have hIndex : fenIndex square = index := fenIndex_squareOfFenIndex index
+  have hGet := h square
+  unfold get at hGet
+  rw [hIndex] at hGet
+  exact hGet
 
 /-- Reading any square on the empty board returns no piece. -/
 @[simp] theorem get_empty (square : Square) :
-    Board.empty.get square = none := rfl
+    Board.empty.get square = none := by
+  unfold empty get Vector.get Vector.ofFn
+  rw [Array.getElem_ofFn]
 
 /-- Reading a square after setting that same square returns the new contents. -/
 @[simp] theorem get_set_same
     (board : Board) (square : Square) (piece : Option Piece) :
     (board.set square piece).get square = piece := by
-  simp only [get, set, ↓reduceIte]
+  unfold get set Vector.get Vector.set
+  simp
 
 /-- Reading a different square after setting leaves that square unchanged. -/
 theorem get_set_other
     (board : Board) {setSquare getSquare : Square} (piece : Option Piece)
     (h : getSquare ≠ setSquare) :
     (board.set setSquare piece).get getSquare = board.get getSquare := by
-  simp only [get, set, h, ↓reduceIte]
+  unfold get set Vector.get Vector.set
+  exact Array.getElem_set_ne (xs := board.cells.toArray) (i := (fenIndex setSquare).val)
+    (h' := by simp) (v := piece) (j := (fenIndex getSquare).val) (pj := by simp)
+    (h := by
+      intro hIndex
+      apply h
+      apply fenIndex_injective
+      apply Fin.ext
+      omega)
+
+/-- Setting an empty-board square to empty leaves the empty board unchanged. -/
+@[simp] theorem set_empty_none (square : Square) :
+    Board.empty.set square none = Board.empty := by
+  apply Board.ext
+  intro getSquare
+  by_cases h : getSquare = square
+  · subst h
+    simpa only [get_empty] using get_set_same Board.empty getSquare none
+  · exact get_set_other Board.empty none h
 
 /-- Removing a piece makes that square empty. -/
 @[simp] theorem get_remove_same (board : Board) (square : Square) :
@@ -178,8 +272,7 @@ theorem get_movePiece_other
 /-- The empty board has no pieces of any color and kind. -/
 @[simp] theorem pieceCount_empty (color : Color) (kind : PieceKind) :
     Board.empty.pieceCount color kind = 0 := by
-  simp only [pieceCount, get, empty, List.length_eq_zero_iff, List.filter_eq_nil_iff,
-    Bool.false_eq_true, not_false_eq_true, implies_true]
+  simp [pieceCount]
 
 section InitialCounts
 
@@ -218,8 +311,7 @@ end InitialCounts
 /-- The empty board has no king square for either color. -/
 @[simp] theorem kingSquare?_empty (color : Color) :
     Board.empty.kingSquare? color = none := by
-  simp only [kingSquare?, get, empty, reduceCtorEq, decide_false, List.find?_eq_none,
-    Bool.false_eq_true, not_false_eq_true, implies_true]
+  simp [kingSquare?]
 
 section ToPieceList
 
@@ -234,7 +326,7 @@ theorem toPieceList_eq_filterMap (board : Board) :
 /-- The empty board has an empty canonical piece list. -/
 @[simp] theorem toPieceList_empty :
     Board.empty.toPieceList = [] := by
-  simp [toPieceList, get, empty]
+  simp [toPieceList]
 
 /-- Membership in the canonical piece list is exactly occupied-square lookup. -/
 theorem mem_toPieceList_iff
@@ -341,15 +433,6 @@ theorem toPieceList_eq_iff_get_eq
   · intro h
     apply toPieceList_eq_of_board_eq
     exact Board.ext h
-
-/-- Board equality is decidable by comparing canonical piece lists. -/
-instance : DecidableEq Board := by
-  intro board₁ board₂
-  by_cases h : board₁.toPieceList = board₂.toPieceList
-  · exact isTrue (eq_of_toPieceList_eq h)
-  · exact isFalse (fun hBoard => by
-      apply h
-      exact toPieceList_eq_of_board_eq hBoard)
 
 end ToPieceList
 

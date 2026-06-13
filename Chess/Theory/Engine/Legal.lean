@@ -70,36 +70,25 @@ section StatusTheory
 
 section LegalMoveStatus
 
-/-- If `hasLegalMove` is true, the legal-move list is not empty. -/
-theorem legalMoves_isEmpty_eq_false_of_hasLegalMove_eq_true
-    {game : GameState} (h : hasLegalMove game = true) :
-    (legalMoves game).isEmpty = false := by
-  unfold hasLegalMove at h
-  match hEmpty : (legalMoves game).isEmpty with
-  | true =>
-      simp only [hEmpty, Bool.not_true] at h
-      cases h
-  | false =>
-      rfl
-
-/-- If `hasLegalMove` is false, the legal-move list is empty. -/
-theorem legalMoves_isEmpty_eq_true_of_hasLegalMove_eq_false
-    {game : GameState} (h : hasLegalMove game = false) :
-    (legalMoves game).isEmpty = true := by
-  unfold hasLegalMove at h
-  match hEmpty : (legalMoves game).isEmpty with
-  | true =>
-      rfl
-  | false =>
-      simp only [hEmpty, Bool.not_false] at h
-      cases h
-
-/-- `hasNoLegalMove` is true exactly when `hasLegalMove` is false. -/
+/-- `hasNoLegalMove` is true when the early-exit legal-move search fails. -/
 theorem hasNoLegalMove_eq_true_of_hasLegalMove_eq_false
     {game : GameState} (h : hasLegalMove game = false) :
     hasNoLegalMove game = true := by
   unfold hasNoLegalMove
-  exact legalMoves_isEmpty_eq_true_of_hasLegalMove_eq_false h
+  rw [h]
+  rfl
+
+/-- If `hasNoLegalMove` is true, then the early-exit legal-move search failed. -/
+theorem hasLegalMove_eq_false_of_hasNoLegalMove_eq_true
+    {game : GameState} (h : hasNoLegalMove game = true) :
+    hasLegalMove game = false := by
+  unfold hasNoLegalMove at h
+  match hLegal : hasLegalMove game with
+  | true =>
+      simp only [hLegal, Bool.not_true] at h
+      cases h
+  | false =>
+      rfl
 
 end LegalMoveStatus
 
@@ -114,8 +103,7 @@ theorem inCheck_eq_true_of_isCheckmate_eq_true
   | true =>
       rfl
   | false =>
-      simp only [hCheck, Bool.false_and] at h
-      cases h
+      simp only [hCheck, Bool.false_eq_true, ↓reduceIte] at h
 
 /-- Checkmate implies the side to move has no legal moves. -/
 theorem hasNoLegalMove_eq_true_of_isCheckmate_eq_true
@@ -128,11 +116,9 @@ theorem hasNoLegalMove_eq_true_of_isCheckmate_eq_true
       | true =>
           rfl
       | false =>
-          simp only [hCheck, hMoves, Bool.and_false] at h
-          cases h
+          simp only [hCheck, hMoves, Bool.false_eq_true, ↓reduceIte] at h
   | false =>
-      simp only [hCheck, Bool.false_and] at h
-      cases h
+      simp only [hCheck, Bool.false_eq_true, ↓reduceIte] at h
 
 /-- A checkmated side has no legal move. -/
 theorem hasLegalMove_eq_false_of_isCheckmate_eq_true
@@ -140,10 +126,7 @@ theorem hasLegalMove_eq_false_of_isCheckmate_eq_true
     hasLegalMove game = false := by
   have hNoMoves : hasNoLegalMove game = true :=
     hasNoLegalMove_eq_true_of_isCheckmate_eq_true h
-  unfold hasNoLegalMove at hNoMoves
-  unfold hasLegalMove
-  rw [hNoMoves]
-  rfl
+  exact hasLegalMove_eq_false_of_hasNoLegalMove_eq_true hNoMoves
 
 end Checkmate
 
@@ -156,8 +139,7 @@ theorem inCheck_eq_false_of_isStalemate_eq_true
   unfold isStalemate at h
   match hCheck : inCheck game with
   | true =>
-      simp only [hCheck, Bool.not_true, Bool.false_and] at h
-      cases h
+      simp only [hCheck, Bool.false_eq_true, ↓reduceIte] at h
   | false =>
       rfl
 
@@ -168,15 +150,13 @@ theorem hasNoLegalMove_eq_true_of_isStalemate_eq_true
   unfold isStalemate at h
   match hCheck : inCheck game with
   | true =>
-      simp only [hCheck, Bool.not_true, Bool.false_and] at h
-      cases h
+      simp only [hCheck, Bool.false_eq_true, ↓reduceIte] at h
   | false =>
       match hMoves : hasNoLegalMove game with
       | true =>
           rfl
       | false =>
-          simp only [hCheck, Bool.not_false, hMoves, Bool.and_false] at h
-          cases h
+          simp only [hCheck, hMoves, Bool.false_eq_true, ↓reduceIte] at h
 
 /-- A stalemated side has no legal move. -/
 theorem hasLegalMove_eq_false_of_isStalemate_eq_true
@@ -184,10 +164,7 @@ theorem hasLegalMove_eq_false_of_isStalemate_eq_true
     hasLegalMove game = false := by
   have hNoMoves : hasNoLegalMove game = true :=
     hasNoLegalMove_eq_true_of_isStalemate_eq_true h
-  unfold hasNoLegalMove at hNoMoves
-  unfold hasLegalMove
-  rw [hNoMoves]
-  rfl
+  exact hasLegalMove_eq_false_of_hasNoLegalMove_eq_true hNoMoves
 
 end Stalemate
 
@@ -199,8 +176,7 @@ theorem isStalemate_eq_false_of_isCheckmate_eq_true
     isStalemate game = false := by
   have hCheck : inCheck game = true :=
     inCheck_eq_true_of_isCheckmate_eq_true h
-  unfold isStalemate
-  simp only [hCheck, Bool.not_true, Bool.false_and]
+  simp only [isStalemate, hCheck, ↓reduceIte]
 
 /-- A stalemated position is not checkmate. -/
 theorem isCheckmate_eq_false_of_isStalemate_eq_true
@@ -208,8 +184,7 @@ theorem isCheckmate_eq_false_of_isStalemate_eq_true
     isCheckmate game = false := by
   have hCheck : inCheck game = false :=
     inCheck_eq_false_of_isStalemate_eq_true h
-  unfold isCheckmate
-  simp only [hCheck, Bool.false_and]
+  simp only [isCheckmate, hCheck, Bool.false_eq_true, ↓reduceIte]
 
 end Separation
 

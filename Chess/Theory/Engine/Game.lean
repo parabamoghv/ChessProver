@@ -11,44 +11,36 @@ section Result
 theorem result?_eq_checkmate_of_isCheckmate_eq_true
     {game : Game} (h : Legal.isCheckmate game.current = true) :
     game.result? = some (.checkmate game.current.turn.other) := by
+  have hCheck : Legal.inCheck game.current = true :=
+    Legal.inCheck_eq_true_of_isCheckmate_eq_true h
+  have hMove : Legal.hasLegalMove game.current = false :=
+    Legal.hasLegalMove_eq_false_of_isCheckmate_eq_true h
   unfold result?
-  rw [h]
-  rfl
+  simp only [hCheck, hMove, Bool.not_false, ↓reduceIte]
 
 /-- A stalemated non-checkmate game reports stalemate. -/
 theorem result?_eq_stalemate_of_isCheckmate_eq_false_of_isStalemate_eq_true
     {game : Game}
-    (hMate : Legal.isCheckmate game.current = false)
+    (_hMate : Legal.isCheckmate game.current = false)
     (hStale : Legal.isStalemate game.current = true) :
     game.result? = some .stalemate := by
+  have hCheck : Legal.inCheck game.current = false :=
+    Legal.inCheck_eq_false_of_isStalemate_eq_true hStale
+  have hMove : Legal.hasLegalMove game.current = false :=
+    Legal.hasLegalMove_eq_false_of_isStalemate_eq_true hStale
   unfold result?
-  rw [hMate]
-  rw [hStale]
-  rfl
+  simp only [hCheck, hMove, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
 
 /-- A nonterminal game has no result. -/
 theorem result?_eq_none_of_isTerminal_eq_false
     {game : Game} (h : game.isTerminal = false) :
     game.result? = none := by
   unfold isTerminal at h
-  match hMate : Legal.isCheckmate game.current with
-  | true =>
-      simp [hMate] at h
-  | false =>
-      match hStale : Legal.isStalemate game.current with
-      | true =>
-          simp [hMate, hStale] at h
-      | false =>
-          match hRep : game.isThreefoldRepetition with
-          | true =>
-              simp [hMate, hStale, hRep] at h
-          | false =>
-              match hFifty : game.isFiftyMoveRule with
-              | true =>
-                  simp [hMate, hStale, hRep, hFifty] at h
-              | false =>
-                  unfold result?
-                  simp [hMate, hStale, hRep, hFifty]
+  match hResult : game.result? with
+  | none =>
+      rfl
+  | some result =>
+      simp [hResult] at h
 
 end Result
 

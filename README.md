@@ -14,11 +14,15 @@ architecture, move layers, proof roadmap, CLI plan, and future theory goals.
 
 ## Current Status
 
-The core engine is in place: finite board coordinates, pieces,
-function-valued boards, raw moves, move effects, deterministic execution,
+The core engine is in place: finite board coordinates, pieces, a concrete
+sixty-four-cell vector board, raw moves, move effects, deterministic execution,
 game-state context, pseudo-legal validation, legal validation, legal move
 enumeration, game status, play history, threefold repetition, the fifty-move
-rule, and a playable command-line loop.
+rule, full FEN setup, and a playable command-line loop.
+
+Initially the engine used a function-valued board, `Square -> Option Piece`.
+That was proof-friendly, but repeated played positions made the command-line
+player slow, so the board is now a compact FEN-order vector.
 
 Next goals:
 
@@ -46,10 +50,10 @@ Implemented engine files:
 - `Geometry.lean`: bounded coordinates, squares, deltas, distances, adjacency,
   line predicates, `allSquares`, and small API lemmas;
 - `Piece.lean`: colors, piece kinds, promotion targets, and pieces;
-- `Board.lean`: function-valued board representation, board updates, canonical
-  occupied-square lists, piece counting, king lookup, the standard starting
-  board, initial material-count theorems, update lemmas, `Repr`, and
-  `DecidableEq` via `toPieceList`;
+- `Board.lean`: FEN-order `Vector (Option Piece) 64` board representation,
+  board updates, canonical occupied-square lists, piece counting, king lookup,
+  the standard starting board, initial material-count theorems, update lemmas,
+  `Repr`, and structural `DecidableEq`;
 - `Move.lean`: raw move intent and interpreted `MoveEffect`;
 - `Execution.lean`: deterministic ordinary, promotion, en-passant, castling, and
   interpreted-effect execution, with square-level API lemmas;
@@ -62,8 +66,8 @@ Implemented engine files:
   `Movement.lean`;
 - `Legal.lean`: game-state-local legal validation, including turn, castling
   rights, en-passant target matching, castling king-path safety, king safety after the
-  move, legal certificates, `applyLegalMove`, legal move enumeration, check,
-  checkmate, and stalemate;
+  move, legal certificates, `applyLegalMove`, legal move enumeration, early-exit
+  legal-move existence checks, check, checkmate, and stalemate;
 - `Game.lean`: played-game history, threefold repetition, fifty-move rule,
   terminal results, and `Game.playMove`.
 
@@ -98,11 +102,17 @@ Run everything with:
 lake build
 ```
 
-The intended board representation is:
+The board representation is:
 
 ```lean
-abbrev Board := Square → Option Piece
+structure Board where
+  cells : Vector (Option Piece) 64
 ```
+
+The cells are stored in FEN order: `a8`, `b8`, ..., `h8`, then rank by rank
+down to `h1`. Public board operations remain square-based through `Board.get`
+and `Board.set`. See [BoardRefactor.md](BoardRefactor.md) for the refactor
+notes.
 
 This README is the public-facing overview, while `Roadmap.md` remains the
 working checklist.

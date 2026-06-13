@@ -26,7 +26,7 @@ section CheckApi
 /-- On the empty board, the king of either color is trivially unsafe. -/
 @[simp] theorem hasKingInCheck_empty (color : Color) :
     Board.empty.hasKingInCheck color := by
-  simp [hasKingInCheck, Board.empty, Board.get]
+  simp [hasKingInCheck]
 
 /-- No king is in check on the initial board. -/
 @[simp] theorem hasKingInCheck_initial (color : Color) :
@@ -331,6 +331,12 @@ def legalMoves (game : GameState) : List LegalMove :=
     | Except.ok legal => some legal
     | Except.error _ => none
 
+/-- Validate one candidate move as an optional legal certificate. -/
+def legalMove? (game : GameState) (move : Move) : Option LegalMove :=
+  match validateLegalMove game move with
+  | Except.ok legal => some legal
+  | Except.error _ => none
+
 end MoveEnumeration
 
 section Status
@@ -341,11 +347,11 @@ def inCheck (game : GameState) : Bool :=
 
 /-- Whether the side to move has at least one legal move. -/
 def hasLegalMove (game : GameState) : Bool :=
-  !(legalMoves game).isEmpty
+  candidateMoves.any fun move => (legalMove? game move).isSome
 
 /-- Whether the side to move has no legal moves. -/
 def hasNoLegalMove (game : GameState) : Bool :=
-  (legalMoves game).isEmpty
+  !hasLegalMove game
 
 /-- Whether the game is over because the side to move has no legal move. -/
 def isGameOverByMoves (game : GameState) : Bool :=
@@ -353,11 +359,17 @@ def isGameOverByMoves (game : GameState) : Bool :=
 
 /-- Whether the side to move is checkmated. -/
 def isCheckmate (game : GameState) : Bool :=
-  inCheck game && hasNoLegalMove game
+  if inCheck game then
+    hasNoLegalMove game
+  else
+    false
 
 /-- Whether the side to move is stalemated. -/
 def isStalemate (game : GameState) : Bool :=
-  !inCheck game && hasNoLegalMove game
+  if inCheck game then
+    false
+  else
+    hasNoLegalMove game
 
 section StatusApi
 
@@ -365,13 +377,13 @@ section StatusApi
 @[simp] theorem inCheck_eq (game : GameState) :
     inCheck game = game.board.hasKingInCheck game.turn := rfl
 
-/-- `hasLegalMove` is the negation of the legal-move list being empty. -/
+/-- `hasLegalMove` searches candidates and stops after the first legal move. -/
 @[simp] theorem hasLegalMove_eq (game : GameState) :
-    hasLegalMove game = !(legalMoves game).isEmpty := rfl
+    hasLegalMove game = candidateMoves.any fun move => (legalMove? game move).isSome := rfl
 
-/-- `hasNoLegalMove` is the legal-move list being empty. -/
+/-- `hasNoLegalMove` is the negation of the early-exit legal-move search. -/
 @[simp] theorem hasNoLegalMove_eq (game : GameState) :
-    hasNoLegalMove game = (legalMoves game).isEmpty := rfl
+    hasNoLegalMove game = !hasLegalMove game := rfl
 
 /-- Move-based game over is exactly having no legal moves. -/
 @[simp] theorem isGameOverByMoves_eq (game : GameState) :

@@ -123,15 +123,24 @@ structure Square where
   rank : BoardIndex
 ```
 
-The board should be a total finite-board function:
+The board is a concrete sixty-four-cell vector:
 
 ```lean
-abbrev Board := Square → Option Piece
+structure Board where
+  cells : Vector (Option Piece) 64
 ```
 
-Since every square is represented exactly once by a function, duplicate-square
-errors are impossible by construction. This removes a major source of proof
-noise from the prototype.
+The cell order follows FEN board order: `a8`, `b8`, ..., `h8`, then rank by
+rank down to `h1`. Public board operations remain square-based through
+`Board.get`, `Board.set`, `Board.remove`, and `Board.movePiece`.
+
+Initially the engine used a function-valued board, `Square -> Option Piece`.
+That made the player slow after repeated moves because played boards accumulated
+layers of function updates. The vector board keeps lookup and equality concrete.
+
+Since every square has exactly one vector cell, duplicate-square errors are
+impossible by construction. This removes a major source of proof noise from the
+prototype.
 
 At this stage, `Board` does not need many setup rules. The more important idea
 is that boards become chess-relevant when they arise from legal play. Long-term,
@@ -142,7 +151,7 @@ Suggested board names:
 
 - [x] `BoardIndex := Fin 8`: a bounded coordinate;
 - [x] `Square`: a file and rank;
-- [x] `Board := Square → Option Piece`: the board position;
+- [x] `Board`: a FEN-order `Vector (Option Piece) 64` board position;
 - [x] `allSquares : List Square`: canonical square enumeration.
 
 Geometry API:
@@ -168,7 +177,7 @@ Useful board API:
 - [x] `Board.initialBackRankPiece`
 - [x] `Board.initial`
 - [x] `Repr Board` via `Board.toPieceList`
-- [x] `DecidableEq Board` via `Board.toPieceList`
+- [x] `DecidableEq Board` structurally through the vector
 - [x] `allSquares`
 
 The API should include basic update lemmas from the start:
@@ -556,6 +565,10 @@ Suggested legal API names:
 - [x] `Legal.isCheckmate : GameState → Bool`
 - [x] `Legal.isStalemate : GameState → Bool`
 
+Implementation note: `Legal.legalMoves` still builds the full list of legal
+moves, but terminal detection uses `Legal.hasLegalMove`, an early-exit search
+over candidates. This keeps checkmate/stalemate detection responsive in the CLI.
+
 Current legal-state updates:
 
 - [x] board updated through `Board.applyMoveEffect`;
@@ -611,7 +624,7 @@ Initial proof targets:
 - [x] `Board.toPieceList` injectivity;
 - [x] `Board.toPieceList` equality iff board equality;
 - [x] `Board.toPieceList` equality iff pointwise lookup equality;
-- [x] `DecidableEq Board` via `Board.toPieceList`;
+- [x] structural `DecidableEq Board` through the vector;
 - [x] initial material counts for rooks, bishops, knights, king, queen, and pawns;
 - [x] successful pseudo-legal move has a source piece;
 - [x] successful legal move has a pseudo-legal certificate;

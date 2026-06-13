@@ -240,7 +240,7 @@ theorem kingAttacksSquare_symm (src dst : Square) :
 /-- No square is attacked by any color on the empty board. -/
 @[simp] theorem isSquareAttackedBy_empty (color : Color) (dst : Square) :
     isSquareAttackedBy Board.empty color dst = false := by
-  simp [isSquareAttackedBy, Board.empty, Board.get]
+  simp [isSquareAttackedBy]
 
 /-- No square is attacked on the empty board. -/
 @[simp] theorem isSquareAttacked_empty (dst : Square) :

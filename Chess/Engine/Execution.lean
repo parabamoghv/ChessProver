@@ -324,7 +324,14 @@ theorem get_applyCastleMove_other
     (hRookSrc : square ≠ rookSrc) (hRookDst : square ≠ rookDst) :
     (board.applyCastleMove kingSrc kingDst rookSrc rookDst).get square =
       board.get square := by
-  simp only [applyCastleMove, get, set, hKingSrc, hKingDst, hRookSrc, hRookDst, if_false]
+  unfold applyCastleMove
+  rw [get_set_other]
+  · rw [get_set_other]
+    · rw [get_set_other]
+      · exact get_set_other board none hKingSrc
+      · exact hRookSrc
+    · exact hKingDst
+  · exact hRookDst
 
 /-- A castling effect leaves the king destination equal to the original king source piece. -/
 theorem get_applyMoveEffect_castle_kingDst
@@ -370,27 +377,23 @@ section Empty
 /-- An ordinary move on the empty board leaves the board empty. -/
 @[simp] theorem applyOrdinaryMove_empty (move : Move) :
     Board.empty.applyOrdinaryMove move = Board.empty := by
-  funext square
-  simp [applyOrdinaryMove, movePiece, set, get, empty]
+  simp [applyOrdinaryMove, movePiece]
 
 /-- A promotion move on the empty board leaves the board empty. -/
 @[simp] theorem applyPromotionMove_empty (move : Move) (kind : PieceKind) :
     Board.empty.applyPromotionMove move kind = Board.empty := by
-  funext square
   simp [applyPromotionMove]
 
 /-- An en-passant move on the empty board leaves the board empty. -/
 @[simp] theorem applyEnPassantMove_empty (move : Move) (capturedPawn : Square) :
     Board.empty.applyEnPassantMove move capturedPawn = Board.empty := by
-  funext square
-  simp [applyEnPassantMove, applyOrdinaryMove_empty, remove, set, empty]
+  simp [applyEnPassantMove, remove]
 
 /-- A castling move on the empty board leaves the board empty. -/
 @[simp] theorem applyCastleMove_empty
     (kingSrc kingDst rookSrc rookDst : Square) :
     Board.empty.applyCastleMove kingSrc kingDst rookSrc rookDst = Board.empty := by
-  funext square
-  simp [applyCastleMove, set, get, empty]
+  simp [applyCastleMove]
 
 /-- Applying any interpreted move effect to the empty board leaves the board empty. -/
 @[simp] theorem applyMoveEffect_empty (move : Move) (effect : MoveEffect) :
