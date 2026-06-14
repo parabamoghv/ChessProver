@@ -33,6 +33,8 @@ Chess/
     Cli.lean
 
   Theory/
+    Reachability.lean
+
     Engine/
       Execution.lean
       PseudoLegal.lean
@@ -633,7 +635,10 @@ Initial proof targets:
 - [x] successful legal move passes castling/en-passant helper validators;
 - [x] successful `applyLegalMove` corresponds to successful `validateLegalMove`;
 - [x] successful `Game.playMove` gives a legal certificate;
-- [x] successful `Game.playMove` updates current state and history.
+- [x] successful `Game.playMove` updates current state and history;
+- [x] one-step reachability is legal move application;
+- [x] `hasLegalMove` iff there is an `applyLegalMove` successor;
+- [x] one-step reachability implies the player who just moved is not in check.
 
 These theorems should be developed alongside the engine, not after the engine
 is already large.
@@ -690,6 +695,43 @@ The CLI should not contain chess rules.
 ## Phase 4: Deeper Theory
 
 Once the engine API is stable, develop higher-level theory.
+
+### Reachability Theory
+
+The first reachability layer is `OneStepReachable source target`, meaning that
+`target` is obtained from `source` by applying one legal move.
+
+Current reachability facts:
+
+- [x] one-step reachability is equivalent to an `applyLegalMove` witness;
+- [x] one-step reachability is equivalent to a successful legal validator
+  certificate;
+- [x] a state has a legal move iff it has some one-step reachable successor;
+- [x] after a one-step reachable move, the player who just moved is not in
+  check;
+- [x] `ReachableIn n source target` tracks exact legal-move length;
+- [x] `Reachable source target` means `target` is reachable in some number of
+  steps;
+- [x] `Reachable'` is the constructor-style reflexive-transitive closure of
+  one-step reachability;
+- [x] `Reachable` and `Reachable'` are equivalent;
+- [x] finite reachability is reflexive;
+- [x] one-step reachability gives finite reachability;
+- [x] finite reachability is transitive;
+- [x] reachability from the actual initial position is defined as reachability
+  from `GameState.initial`;
+- [x] `ColorCanAlwaysMove` and `BothColorsCanAlwaysMove` formalize reachable
+  futures where a side, or both sides, always have a legal move;
+- [x] `ColorCannotCheckmate` and `NeitherColorCanCheckmate` formalize reachable
+  futures where a side, or both sides, can never deliver checkmate;
+- [x] if a color can always move, then the opponent cannot checkmate that color.
+
+Next reachability layers:
+
+- [ ] finite reachability by an explicit list of legal moves;
+- [ ] played-game reachability using `Game.playMove`;
+- [ ] connections between reachable positions, material predicates, and
+  endgame theory.
 
 ### Mate Detection
 

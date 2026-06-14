@@ -27,7 +27,7 @@ player slow, so the board is now a compact FEN-order vector.
 Next goals:
 
 1. Continue hardening the CLI boundary with more parser/render tests.
-2. Add more theory around game history and legal move preservation.
+2. Extend reachability theory from one-step reachability to finite legal play.
 
 ## Current Development
 
@@ -75,7 +75,12 @@ Implemented theory files:
 
 - `Chess/Theory/Engine/Legal.lean`: facts about validator layers, successful
   legal validation, errors, move status, checkmate, and stalemate;
-- `Chess/Theory/Engine/Game.lean`: facts about `Game.result?` and `Game.playMove`.
+- `Chess/Theory/Engine/Game.lean`: facts about `Game.result?` and `Game.playMove`;
+- `Chess/Theory/Reachability.lean`: one-step reachability by legal move
+  application, counted `ReachableIn n`, existential finite reachability,
+  reachability from the initial state, legal-move existence bridges,
+  always-move/cannot-checkmate predicates, and the fact that the player who just
+  moved is not in check.
 
 Executable tests:
 
@@ -155,6 +160,8 @@ Chess/
     Cli.lean
 
   Theory/
+    Reachability.lean
+
     Engine/
       Execution.lean
       PseudoLegal.lean

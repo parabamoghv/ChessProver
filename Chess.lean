@@ -11,3 +11,4 @@ import Chess.Engine.Game
 import Chess.Engine.CLI
 import Chess.Theory.Engine.Legal
 import Chess.Theory.Engine.Game
+import Chess.Theory.Reachability

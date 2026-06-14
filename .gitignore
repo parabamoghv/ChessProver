@@ -12,6 +12,8 @@
 *.dll
 *.so
 *.dylib
+__pycache__/
+*.pyc
 
 .DS_Store
 Thumbs.db

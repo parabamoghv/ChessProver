@@ -59,8 +59,8 @@ def isFiftyMoveRule (game : Game) : Bool :=
 
 /-- The terminal result, if the game has ended. -/
 def result? (game : Game) : Option GameResult :=
-  let checked := Legal.inCheck game.current
-  let hasMove := Legal.hasLegalMove game.current
+  let checked := game.current.inCheck
+  let hasMove := game.current.hasLegalMove
   if !hasMove then
     if checked then
       some (.checkmate game.current.turn.other)

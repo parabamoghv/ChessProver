@@ -9,25 +9,25 @@ section Result
 
 /-- A checkmated game reports checkmate for the opposite color. -/
 theorem result?_eq_checkmate_of_isCheckmate_eq_true
-    {game : Game} (h : Legal.isCheckmate game.current = true) :
+    {game : Game} (h : game.current.isCheckmate = true) :
     game.result? = some (.checkmate game.current.turn.other) := by
-  have hCheck : Legal.inCheck game.current = true :=
-    Legal.inCheck_eq_true_of_isCheckmate_eq_true h
-  have hMove : Legal.hasLegalMove game.current = false :=
-    Legal.hasLegalMove_eq_false_of_isCheckmate_eq_true h
+  have hCheck : game.current.inCheck = true :=
+    GameState.inCheck_eq_true_of_isCheckmate_eq_true h
+  have hMove : game.current.hasLegalMove = false :=
+    GameState.hasLegalMove_eq_false_of_isCheckmate_eq_true h
   unfold result?
   simp only [hCheck, hMove, Bool.not_false, ↓reduceIte]
 
 /-- A stalemated non-checkmate game reports stalemate. -/
 theorem result?_eq_stalemate_of_isCheckmate_eq_false_of_isStalemate_eq_true
     {game : Game}
-    (_hMate : Legal.isCheckmate game.current = false)
-    (hStale : Legal.isStalemate game.current = true) :
+    (_hMate : game.current.isCheckmate = false)
+    (hStale : game.current.isStalemate = true) :
     game.result? = some .stalemate := by
-  have hCheck : Legal.inCheck game.current = false :=
-    Legal.inCheck_eq_false_of_isStalemate_eq_true hStale
-  have hMove : Legal.hasLegalMove game.current = false :=
-    Legal.hasLegalMove_eq_false_of_isStalemate_eq_true hStale
+  have hCheck : game.current.inCheck = false :=
+    GameState.inCheck_eq_false_of_isStalemate_eq_true hStale
+  have hMove : game.current.hasLegalMove = false :=
+    GameState.hasLegalMove_eq_false_of_isStalemate_eq_true hStale
   unfold result?
   simp only [hCheck, hMove, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
 

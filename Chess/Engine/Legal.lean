@@ -339,6 +339,10 @@ def legalMove? (game : GameState) (move : Move) : Option LegalMove :=
 
 end MoveEnumeration
 
+end Legal
+
+namespace GameState
+
 section Status
 
 /-- Whether the side to move is currently in check. -/
@@ -347,7 +351,7 @@ def inCheck (game : GameState) : Bool :=
 
 /-- Whether the side to move has at least one legal move. -/
 def hasLegalMove (game : GameState) : Bool :=
-  candidateMoves.any fun move => (legalMove? game move).isSome
+  Legal.candidateMoves.any fun move => (Legal.legalMove? game move).isSome
 
 /-- Whether the side to move has no legal moves. -/
 def hasNoLegalMove (game : GameState) : Bool :=
@@ -379,7 +383,7 @@ section StatusApi
 
 /-- `hasLegalMove` searches candidates and stops after the first legal move. -/
 @[simp] theorem hasLegalMove_eq (game : GameState) :
-    hasLegalMove game = candidateMoves.any fun move => (legalMove? game move).isSome := rfl
+    hasLegalMove game = Legal.candidateMoves.any fun move => (Legal.legalMove? game move).isSome := rfl
 
 /-- `hasNoLegalMove` is the negation of the early-exit legal-move search. -/
 @[simp] theorem hasNoLegalMove_eq (game : GameState) :
@@ -393,6 +397,6 @@ end StatusApi
 
 end Status
 
-end Legal
+end GameState
 
 end Chess
