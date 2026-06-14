@@ -1,12 +1,12 @@
 import Chess.Engine.Board
-import Chess.Engine.Move
+import Chess.Engine.Ply
 
 namespace Chess
 
 /-
 Shared movement and attack-shape predicates.
 
-These definitions do not validate a full move and do not know whose turn it is.
+These definitions do not validate a full ply and do not know whose turn it is.
 They provide the reusable geometry and board-occupancy checks used by
 pseudo-legal validation and attack detection.
 -/
@@ -83,31 +83,31 @@ def queenAttacksSquare (board : Board) (src dst : Square) : Bool :=
 def kingAttacksSquare (src dst : Square) : Bool :=
   Square.adjacent src dst
 
-/-- The classical rook source for a king move that looks like castling. -/
-def classicalCastleRookSrc? (move : Move) : Option Square :=
-  if move.src.rank = move.dst.rank && move.src.fileNat = 4 && move.dst.fileNat = 6 then
-    Square.ofNat? 7 move.src.rankNat
-  else if move.src.rank = move.dst.rank && move.src.fileNat = 4 && move.dst.fileNat = 2 then
-    Square.ofNat? 0 move.src.rankNat
+/-- The classical rook source for a king ply that looks like castling. -/
+def classicalCastleRookSrc? (ply : Ply) : Option Square :=
+  if ply.src.rank = ply.dst.rank && ply.src.fileNat = 4 && ply.dst.fileNat = 6 then
+    Square.ofNat? 7 ply.src.rankNat
+  else if ply.src.rank = ply.dst.rank && ply.src.fileNat = 4 && ply.dst.fileNat = 2 then
+    Square.ofNat? 0 ply.src.rankNat
   else
     none
 
-/-- The classical rook destination for a king move that looks like castling. -/
-def classicalCastleRookDst? (move : Move) : Option Square :=
-  if move.src.rank = move.dst.rank && move.src.fileNat = 4 && move.dst.fileNat = 6 then
-    Square.ofNat? 5 move.src.rankNat
-  else if move.src.rank = move.dst.rank && move.src.fileNat = 4 && move.dst.fileNat = 2 then
-    Square.ofNat? 3 move.src.rankNat
+/-- The classical rook destination for a king ply that looks like castling. -/
+def classicalCastleRookDst? (ply : Ply) : Option Square :=
+  if ply.src.rank = ply.dst.rank && ply.src.fileNat = 4 && ply.dst.fileNat = 6 then
+    Square.ofNat? 5 ply.src.rankNat
+  else if ply.src.rank = ply.dst.rank && ply.src.fileNat = 4 && ply.dst.fileNat = 2 then
+    Square.ofNat? 3 ply.src.rankNat
   else
     none
 
 /-- Whether the board has the classical rook/path shape needed for castling. -/
-def kingCastleShape (board : Board) (color : Color) (move : Move) : Bool :=
-  match classicalCastleRookSrc? move, classicalCastleRookDst? move with
+def kingCastleShape (board : Board) (color : Color) (ply : Ply) : Bool :=
+  match classicalCastleRookSrc? ply, classicalCastleRookDst? ply with
   | some rookSrc, some _rookDst =>
       match board.get rookSrc with
       | some rook =>
-          rook.color = color && rook.kind = .rook && board.pathClear move.src rookSrc
+          rook.color = color && rook.kind = .rook && board.pathClear ply.src rookSrc
       | none => false
   | _, _ => false
 
@@ -135,11 +135,11 @@ def isSquareAttacked (board : Board) (dst : Square) : Bool :=
 
 section Api
 
-/-- White pawns move toward increasing ranks. -/
+/-- White pawns ply toward increasing ranks. -/
 @[simp] theorem pawnForwardDelta_white :
     pawnForwardDelta .white = 1 := rfl
 
-/-- Black pawns move toward decreasing ranks. -/
+/-- Black pawns ply toward decreasing ranks. -/
 @[simp] theorem pawnForwardDelta_black :
     pawnForwardDelta .black = -1 := rfl
 

@@ -1,11 +1,11 @@
 import Chess.Engine.Board
 import Chess.Engine.Movement
-import Chess.Engine.Move
+import Chess.Engine.Ply
 
 namespace Chess
 
-/-- A board-local move validation error. -/
-inductive PseudoLegalMoveError where
+/-- A board-local ply validation error. -/
+inductive PseudoLegalPlyError where
   /-- The source square has no piece. -/
   | sourceEmpty
   /-- The target square contains a piece of the moving color. -/
@@ -14,20 +14,20 @@ inductive PseudoLegalMoveError where
   | missingPromotion
   /-- A promotion choice was not queen, rook, bishop, or knight. -/
   | invalidPromotionPiece
-  /-- A promotion choice was present on a non-promotion move. -/
+  /-- A promotion choice was present on a non-promotion ply. -/
   | unexpectedPromotion
   /-- The pawn movement pattern is not pseudo-legal. -/
-  | invalidPawnMove
+  | invalidPawnPly
   /-- The knight movement pattern is not pseudo-legal. -/
-  | invalidKnightMove
+  | invalidKnightPly
   /-- The bishop movement pattern is not pseudo-legal. -/
-  | invalidBishopMove
+  | invalidBishopPly
   /-- The rook movement pattern is not pseudo-legal. -/
-  | invalidRookMove
+  | invalidRookPly
   /-- The queen movement pattern is not pseudo-legal. -/
-  | invalidQueenMove
+  | invalidQueenPly
   /-- The king movement pattern is not pseudo-legal. -/
-  | invalidKingMove
+  | invalidKingPly
   /-- The board does not have the shape required for castling. -/
   | invalidCastleShape
   /-- The board does not have the shape required for en passant. -/
@@ -35,19 +35,19 @@ inductive PseudoLegalMoveError where
   deriving Repr, DecidableEq
 
 /--
-A certificate that a move is pseudo-legal on a board.
+A certificate that a ply is pseudo-legal on a board.
 
-This is board-local: it records the source piece and interpreted move effect,
+This is board-local: it records the source piece and interpreted ply effect,
 but does not know whose turn it is, whether castling rights or en-passant targets are
-available, or whether the move leaves a king under attack.
+available, or whether the ply leaves a king under attack.
 -/
-structure PseudoLegalMove where
-  /-- The original move request. -/
-  move : Move
+structure PseudoLegalPly where
+  /-- The original ply request. -/
+  ply : Ply
   /-- The piece found on the source square. -/
   piece : Piece
-  /-- The board-local execution effect inferred for the move. -/
-  effect : MoveEffect
+  /-- The board-local execution effect inferred for the ply. -/
+  effect : PlyEffect
   deriving Repr, DecidableEq
 
 namespace PseudoLegal
@@ -63,23 +63,23 @@ def hasOpponentPiece (board : Board) (square : Square) (color : Color) : Bool :=
   hasPieceOfColor board square color.other
 
 /-- Whether the target square contains a piece of the moving color. -/
-def targetHasOwnPiece (board : Board) (move : Move) (color : Color) : Bool :=
-  hasPieceOfColor board move.dst color
+def targetHasOwnPiece (board : Board) (ply : Ply) (color : Color) : Bool :=
+  hasPieceOfColor board ply.dst color
 
-/-- Whether a move has no promotion request. -/
-def hasNoPromotionRequest (move : Move) : Bool :=
-  move.promotion.isNone
+/-- Whether a ply has no promotion request. -/
+def hasNoPromotionRequest (ply : Ply) : Bool :=
+  ply.promotion.isNone
 
-/-- Whether a pawn move reaches the final rank. -/
-def pawnReachesFinalRank (color : Color) (move : Move) : Bool :=
-  decide (move.dst.rankNat = Movement.pawnFinalRank color)
+/-- Whether a pawn ply reaches the final rank. -/
+def pawnReachesFinalRank (color : Color) (ply : Ply) : Bool :=
+  decide (ply.dst.rankNat = Movement.pawnFinalRank color)
 
-/-- Validate an optional promotion request for a pawn move. -/
+/-- Validate an optional promotion request for a pawn ply. -/
 def validatePromotionRequest
-    (color : Color) (move : Move) :
-    Except PseudoLegalMoveError MoveEffect :=
-  if pawnReachesFinalRank color move then
-    match move.promotion with
+    (color : Color) (ply : Ply) :
+    Except PseudoLegalPlyError PlyEffect :=
+  if pawnReachesFinalRank color ply then
+    match ply.promotion with
     | none => Except.error .missingPromotion
     | some kind =>
         if kind.isPromotionTarget then
@@ -87,30 +87,30 @@ def validatePromotionRequest
         else
           Except.error .invalidPromotionPiece
   else
-    match move.promotion with
+    match ply.promotion with
     | none => Except.ok .ordinary
     | some _ => Except.error .unexpectedPromotion
 
-/-- Validate a pseudo-legal pawn move and compute its effect. -/
-def validatePawnMove
-    (board : Board) (move : Move) (color : Color) :
-    Except PseudoLegalMoveError MoveEffect :=
-  let targetEmpty := board.isEmpty move.dst
-  let targetOpponent := hasOpponentPiece board move.dst color
-  if Movement.pawnSingleMarch board color move.src move.dst then
-    validatePromotionRequest color move
-  else if Movement.pawnDoubleMarch board color move.src move.dst then
-    validatePromotionRequest color move
-  else if Movement.pawnAttacksSquare color move.src move.dst && targetOpponent then
-    validatePromotionRequest color move
-  else if Movement.pawnAttacksSquare color move.src move.dst &&
+/-- Validate a pseudo-legal pawn ply and compute its effect. -/
+def validatePawnPly
+    (board : Board) (ply : Ply) (color : Color) :
+    Except PseudoLegalPlyError PlyEffect :=
+  let targetEmpty := board.isEmpty ply.dst
+  let targetOpponent := hasOpponentPiece board ply.dst color
+  if Movement.pawnSingleMarch board color ply.src ply.dst then
+    validatePromotionRequest color ply
+  else if Movement.pawnDoubleMarch board color ply.src ply.dst then
+    validatePromotionRequest color ply
+  else if Movement.pawnAttacksSquare color ply.src ply.dst && targetOpponent then
+    validatePromotionRequest color ply
+  else if Movement.pawnAttacksSquare color ply.src ply.dst &&
       targetEmpty &&
-      decide (move.src.rankNat = Movement.pawnEnPassantRank color) then
-    let capturedPawn : Square := { file := move.dst.file, rank := move.src.rank }
+      decide (ply.src.rankNat = Movement.pawnEnPassantRank color) then
+    let capturedPawn : Square := { file := ply.dst.file, rank := ply.src.rank }
     match board.get capturedPawn with
     | some piece =>
         if piece = { color := color.other, kind := .pawn } then
-          if move.promotion.isSome then
+          if ply.promotion.isSome then
             Except.error .unexpectedPromotion
           else
             Except.ok (.enPassant capturedPawn)
@@ -118,124 +118,124 @@ def validatePawnMove
           Except.error .invalidEnPassantShape
     | none => Except.error .invalidEnPassantShape
   else
-    Except.error .invalidPawnMove
+    Except.error .invalidPawnPly
 
-/-- Validate a pseudo-legal knight move. -/
-def validateKnightMove (move : Move) :
-    Except PseudoLegalMoveError MoveEffect :=
-  if move.promotion.isSome then
+/-- Validate a pseudo-legal knight ply. -/
+def validateKnightPly (ply : Ply) :
+    Except PseudoLegalPlyError PlyEffect :=
+  if ply.promotion.isSome then
     Except.error .unexpectedPromotion
-  else if Movement.knightAttacksSquare move.src move.dst then
+  else if Movement.knightAttacksSquare ply.src ply.dst then
     Except.ok .ordinary
   else
-    Except.error .invalidKnightMove
+    Except.error .invalidKnightPly
 
-/-- Validate a pseudo-legal bishop move. -/
-def validateBishopMove (board : Board) (move : Move) :
-    Except PseudoLegalMoveError MoveEffect :=
-  if move.promotion.isSome then
+/-- Validate a pseudo-legal bishop ply. -/
+def validateBishopPly (board : Board) (ply : Ply) :
+    Except PseudoLegalPlyError PlyEffect :=
+  if ply.promotion.isSome then
     Except.error .unexpectedPromotion
-  else if Movement.bishopAttacksSquare board move.src move.dst then
+  else if Movement.bishopAttacksSquare board ply.src ply.dst then
     Except.ok .ordinary
   else
-    Except.error .invalidBishopMove
+    Except.error .invalidBishopPly
 
-/-- Validate a pseudo-legal rook move. -/
-def validateRookMove (board : Board) (move : Move) :
-    Except PseudoLegalMoveError MoveEffect :=
-  if move.promotion.isSome then
+/-- Validate a pseudo-legal rook ply. -/
+def validateRookPly (board : Board) (ply : Ply) :
+    Except PseudoLegalPlyError PlyEffect :=
+  if ply.promotion.isSome then
     Except.error .unexpectedPromotion
-  else if Movement.rookAttacksSquare board move.src move.dst then
+  else if Movement.rookAttacksSquare board ply.src ply.dst then
     Except.ok .ordinary
   else
-    Except.error .invalidRookMove
+    Except.error .invalidRookPly
 
-/-- Validate a pseudo-legal queen move. -/
-def validateQueenMove (board : Board) (move : Move) :
-    Except PseudoLegalMoveError MoveEffect :=
-  if move.promotion.isSome then
+/-- Validate a pseudo-legal queen ply. -/
+def validateQueenPly (board : Board) (ply : Ply) :
+    Except PseudoLegalPlyError PlyEffect :=
+  if ply.promotion.isSome then
     Except.error .unexpectedPromotion
-  else if Movement.queenAttacksSquare board move.src move.dst then
+  else if Movement.queenAttacksSquare board ply.src ply.dst then
     Except.ok .ordinary
   else
-    Except.error .invalidQueenMove
+    Except.error .invalidQueenPly
 
 /-- Validate the board-local shape of classical castling. -/
 def validateCastleShape
-    (board : Board) (move : Move) (color : Color) :
-    Except PseudoLegalMoveError MoveEffect :=
-  match Movement.classicalCastleRookSrc? move with
+    (board : Board) (ply : Ply) (color : Color) :
+    Except PseudoLegalPlyError PlyEffect :=
+  match Movement.classicalCastleRookSrc? ply with
   | none => Except.error .invalidCastleShape
   | some rookSrc =>
-      match Movement.classicalCastleRookDst? move with
+      match Movement.classicalCastleRookDst? ply with
       | none => Except.error .invalidCastleShape
       | some rookDst =>
-          if Movement.kingCastleShape board color move then
+          if Movement.kingCastleShape board color ply then
             Except.ok (.castle rookSrc rookDst)
           else
             Except.error .invalidCastleShape
 
-/-- Validate a pseudo-legal king move. -/
-def validateKingMove
-    (board : Board) (move : Move) (color : Color) :
-    Except PseudoLegalMoveError MoveEffect :=
-  if move.promotion.isSome then
+/-- Validate a pseudo-legal king ply. -/
+def validateKingPly
+    (board : Board) (ply : Ply) (color : Color) :
+    Except PseudoLegalPlyError PlyEffect :=
+  if ply.promotion.isSome then
     Except.error .unexpectedPromotion
-  else if Movement.kingAttacksSquare move.src move.dst then
+  else if Movement.kingAttacksSquare ply.src ply.dst then
     Except.ok .ordinary
-  else if Square.rankDistance move.src move.dst = 0 &&
-      Square.fileDistance move.src move.dst = 2 then
-    validateCastleShape board move color
+  else if Square.rankDistance ply.src ply.dst = 0 &&
+      Square.fileDistance ply.src ply.dst = 2 then
+    validateCastleShape board ply color
   else
-    Except.error .invalidKingMove
+    Except.error .invalidKingPly
 
 /-- Dispatch pseudo-legal validation by the source piece kind. -/
-def validatePieceMove
-    (board : Board) (move : Move) (piece : Piece) :
-    Except PseudoLegalMoveError MoveEffect :=
+def validatePiecePly
+    (board : Board) (ply : Ply) (piece : Piece) :
+    Except PseudoLegalPlyError PlyEffect :=
   match piece.kind with
-  | .pawn => validatePawnMove board move piece.color
-  | .knight => validateKnightMove move
-  | .bishop => validateBishopMove board move
-  | .rook => validateRookMove board move
-  | .queen => validateQueenMove board move
-  | .king => validateKingMove board move piece.color
+  | .pawn => validatePawnPly board ply piece.color
+  | .knight => validateKnightPly ply
+  | .bishop => validateBishopPly board ply
+  | .rook => validateRookPly board ply
+  | .queen => validateQueenPly board ply
+  | .king => validateKingPly board ply piece.color
 
 end PseudoLegal
 
-/-- Validate a move using only the current board and the move's shape. -/
-def validatePseudoLegalMove
-    (board : Board) (move : Move) :
-    Except PseudoLegalMoveError PseudoLegalMove :=
-  match board.get move.src with
+/-- Validate a ply using only the current board and the ply's shape. -/
+def validatePseudoLegalPly
+    (board : Board) (ply : Ply) :
+    Except PseudoLegalPlyError PseudoLegalPly :=
+  match board.get ply.src with
   | none => Except.error .sourceEmpty
   | some piece =>
-      if PseudoLegal.targetHasOwnPiece board move piece.color then
+      if PseudoLegal.targetHasOwnPiece board ply piece.color then
         Except.error .targetOwnPiece
       else
-        match PseudoLegal.validatePieceMove board move piece with
+        match PseudoLegal.validatePiecePly board ply piece with
         | Except.error error => Except.error error
-        | Except.ok effect => Except.ok { move, piece, effect }
+        | Except.ok effect => Except.ok { ply, piece, effect }
 
-namespace PseudoLegalMove
+namespace PseudoLegalPly
 
 section Api
 
-/-- Successful pseudo-legal validation records the original move request. -/
-theorem move_eq_of_validatePseudoLegalMove_ok
-    {board : Board} {move : Move} {pseudo : PseudoLegalMove}
-    (h : validatePseudoLegalMove board move = Except.ok pseudo) :
-    pseudo.move = move := by
-  unfold validatePseudoLegalMove at h
-  match hSource : board.get move.src with
+/-- Successful pseudo-legal validation records the original ply request. -/
+theorem ply_eq_of_validatePseudoLegalPly_ok
+    {board : Board} {ply : Ply} {pseudo : PseudoLegalPly}
+    (h : validatePseudoLegalPly board ply = Except.ok pseudo) :
+    pseudo.ply = ply := by
+  unfold validatePseudoLegalPly at h
+  match hSource : board.get ply.src with
   | none =>
       simp [hSource] at h
   | some piece =>
-      match hOwn : PseudoLegal.targetHasOwnPiece board move piece.color with
+      match hOwn : PseudoLegal.targetHasOwnPiece board ply piece.color with
       | true =>
           simp [hSource, hOwn] at h
       | false =>
-          match hEffect : PseudoLegal.validatePieceMove board move piece with
+          match hEffect : PseudoLegal.validatePiecePly board ply piece with
           | Except.error error =>
               simp [hSource, hOwn, hEffect] at h
           | Except.ok effect =>
@@ -243,41 +243,41 @@ theorem move_eq_of_validatePseudoLegalMove_ok
               rw [← h]
 
 /-- Successful pseudo-legal validation records a piece from the source square. -/
-theorem source_has_piece_of_validatePseudoLegalMove_ok
-    {board : Board} {move : Move} {pseudo : PseudoLegalMove}
-    (h : validatePseudoLegalMove board move = Except.ok pseudo) :
-    board.get move.src = some pseudo.piece := by
-  unfold validatePseudoLegalMove at h
-  match hSource : board.get move.src with
+theorem source_has_piece_of_validatePseudoLegalPly_ok
+    {board : Board} {ply : Ply} {pseudo : PseudoLegalPly}
+    (h : validatePseudoLegalPly board ply = Except.ok pseudo) :
+    board.get ply.src = some pseudo.piece := by
+  unfold validatePseudoLegalPly at h
+  match hSource : board.get ply.src with
   | none =>
       simp [hSource] at h
   | some piece =>
-      match hOwn : PseudoLegal.targetHasOwnPiece board move piece.color with
+      match hOwn : PseudoLegal.targetHasOwnPiece board ply piece.color with
       | true =>
           simp [hSource, hOwn] at h
       | false =>
-          match hEffect : PseudoLegal.validatePieceMove board move piece with
+          match hEffect : PseudoLegal.validatePiecePly board ply piece with
           | Except.error error =>
               simp [hSource, hOwn, hEffect] at h
           | Except.ok effect =>
               simp [hSource, hOwn, hEffect] at h
               rw [← h]
 
-/-- Successful pseudo-legal validation records the interpreted move effect. -/
-theorem effect_eq_of_validatePseudoLegalMove_ok
-    {board : Board} {move : Move} {pseudo : PseudoLegalMove}
-    (h : validatePseudoLegalMove board move = Except.ok pseudo) :
-    PseudoLegal.validatePieceMove board move pseudo.piece = Except.ok pseudo.effect := by
-  unfold validatePseudoLegalMove at h
-  match hSource : board.get move.src with
+/-- Successful pseudo-legal validation records the interpreted ply effect. -/
+theorem effect_eq_of_validatePseudoLegalPly_ok
+    {board : Board} {ply : Ply} {pseudo : PseudoLegalPly}
+    (h : validatePseudoLegalPly board ply = Except.ok pseudo) :
+    PseudoLegal.validatePiecePly board ply pseudo.piece = Except.ok pseudo.effect := by
+  unfold validatePseudoLegalPly at h
+  match hSource : board.get ply.src with
   | none =>
       simp [hSource] at h
   | some piece =>
-      match hOwn : PseudoLegal.targetHasOwnPiece board move piece.color with
+      match hOwn : PseudoLegal.targetHasOwnPiece board ply piece.color with
       | true =>
           simp [hSource, hOwn] at h
       | false =>
-          match hEffect : PseudoLegal.validatePieceMove board move piece with
+          match hEffect : PseudoLegal.validatePiecePly board ply piece with
           | Except.error error =>
               simp [hSource, hOwn, hEffect] at h
           | Except.ok effect =>
@@ -287,6 +287,6 @@ theorem effect_eq_of_validatePseudoLegalMove_ok
 
 end Api
 
-end PseudoLegalMove
+end PseudoLegalPly
 
 end Chess

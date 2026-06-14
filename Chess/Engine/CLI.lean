@@ -12,8 +12,8 @@ inductive ParseError where
   | invalidFile (char : Char)
   /-- A rank character was not between `1` and `8`. -/
   | invalidRank (char : Char)
-  /-- A move string was not four or five characters. -/
-  | invalidMoveLength (input : String)
+  /-- A ply string was not four or five characters. -/
+  | invalidPlyLength (input : String)
   /-- A promotion character was not one of `q`, `r`, `b`, or `n`. -/
   | invalidPromotion (char : Char)
   deriving Repr, DecidableEq
@@ -81,10 +81,10 @@ def parseSquare (input : String) : Except ParseError Square :=
   | [fileChar, rankChar] => parseSquareChars fileChar rankChar
   | _ => Except.error (.invalidSquareLength input)
 
-/-- Parse a move from four characters and an optional promotion character. -/
-def parseMoveChars
+/-- Parse a ply from four characters and an optional promotion character. -/
+def parsePlyChars
     (srcFile srcRank dstFile dstRank : Char) (promotionChar? : Option Char) :
-    Except ParseError Move :=
+    Except ParseError Ply :=
   match parseSquareChars srcFile srcRank with
   | Except.error error => Except.error error
   | Except.ok src =>
@@ -98,14 +98,14 @@ def parseMoveChars
               | Except.error error => Except.error error
               | Except.ok promotion => Except.ok { src, dst, promotion := some promotion }
 
-/-- Parse a move string such as `e2e4` or `e7e8q`. -/
-def parseMove (input : String) : Except ParseError Move :=
+/-- Parse a ply string such as `e2e4` or `e7e8q`. -/
+def parsePly (input : String) : Except ParseError Ply :=
   match input.toList with
   | [srcFile, srcRank, dstFile, dstRank] =>
-      parseMoveChars srcFile srcRank dstFile dstRank none
+      parsePlyChars srcFile srcRank dstFile dstRank none
   | [srcFile, srcRank, dstFile, dstRank, promotionChar] =>
-      parseMoveChars srcFile srcRank dstFile dstRank (some promotionChar)
-  | _ => Except.error (.invalidMoveLength input)
+      parsePlyChars srcFile srcRank dstFile dstRank (some promotionChar)
+  | _ => Except.error (.invalidPlyLength input)
 
 section Rendering
 
@@ -262,39 +262,39 @@ def renderParseError : ParseError → String
       "Invalid file `" ++ String.singleton char ++ "`; expected a through h."
   | .invalidRank char =>
       "Invalid rank `" ++ String.singleton char ++ "`; expected 1 through 8."
-  | .invalidMoveLength input =>
-      "Invalid move `" ++ input ++ "`; expected e2e4 or e7e8q."
+  | .invalidPlyLength input =>
+      "Invalid ply `" ++ input ++ "`; expected e2e4 or e7e8q."
   | .invalidPromotion char =>
       "Invalid promotion `" ++ String.singleton char ++ "`; expected q, r, b, or n."
 
 /-- Render a pseudo-legal validation error for users. -/
-def renderPseudoLegalMoveError : PseudoLegalMoveError → String
+def renderPseudoLegalPlyError : PseudoLegalPlyError → String
   | .sourceEmpty => "No piece on the source square."
   | .targetOwnPiece => "The target square contains your own piece."
-  | .missingPromotion => "Promotion move needs a promotion piece, for example e7e8q."
+  | .missingPromotion => "Promotion ply needs a promotion piece, for example e7e8q."
   | .invalidPromotionPiece => "Promotion piece is not legal."
-  | .unexpectedPromotion => "Promotion was supplied for a non-promotion move."
-  | .invalidPawnMove => "Invalid pawn move."
-  | .invalidKnightMove => "Invalid knight move."
-  | .invalidBishopMove => "Invalid bishop move."
-  | .invalidRookMove => "Invalid rook move."
-  | .invalidQueenMove => "Invalid queen move."
-  | .invalidKingMove => "Invalid king move."
+  | .unexpectedPromotion => "Promotion was supplied for a non-promotion ply."
+  | .invalidPawnPly => "Invalid pawn ply."
+  | .invalidKnightPly => "Invalid knight ply."
+  | .invalidBishopPly => "Invalid bishop ply."
+  | .invalidRookPly => "Invalid rook ply."
+  | .invalidQueenPly => "Invalid queen ply."
+  | .invalidKingPly => "Invalid king ply."
   | .invalidCastleShape => "Invalid castling shape."
   | .invalidEnPassantShape => "Invalid en-passant shape."
 
 /-- Render a legal validation error for users. -/
-def renderLegalMoveError : LegalMoveError → String
-  | .pseudoLegalError error => renderPseudoLegalMoveError error
+def renderLegalPlyError : LegalPlyError → String
+  | .pseudoLegalError error => renderPseudoLegalPlyError error
   | .wrongTurn => "That piece does not belong to the side to move."
   | .invalidCastlingRight => "That castling right is no longer available."
   | .invalidEnPassantTarget => "That en-passant capture is not currently available."
   | .kingPassesThroughCheck => "Castling through check is not legal."
-  | .kingLeftInCheck => "That move leaves the moving side in check."
+  | .kingLeftInCheck => "That ply leaves the moving side in check."
 
 /-- Render a play/history-layer error for users. -/
 def renderGameError : GameError → String
-  | .legalMoveError error => renderLegalMoveError error
+  | .legalPlyError error => renderLegalPlyError error
   | .gameAlreadyTerminal => "The game is already over."
 
 /-- Render a terminal game result for users. -/
@@ -689,12 +689,12 @@ end Fen
 def helpText : String :=
   "Enter moves like e2e4 or e7e8q. Commands: fen <full FEN>, simple, beautiful, help, quit."
 
-/-- Execute one parsed move in the interactive loop. -/
-def runMoveInput (game : Game) (input : String) : Except String Game :=
-  match parseMove input with
+/-- Execute one parsed ply in the interactive loop. -/
+def runPlyInput (game : Game) (input : String) : Except String Game :=
+  match parsePly input with
   | Except.error error => Except.error (renderParseError error)
-  | Except.ok move =>
-      match game.playMove move with
+  | Except.ok ply =>
+      match game.playPly ply with
       | Except.error error => Except.error (renderGameError error)
       | Except.ok next => Except.ok next
 
@@ -706,7 +706,7 @@ def isInputWhitespace : Char → Bool
   | '\r' => true
   | _ => false
 
-/-- Trim surrounding command-line whitespace without changing the move text itself. -/
+/-- Trim surrounding command-line whitespace without changing the ply text itself. -/
 def trimInput (input : String) : String :=
   let leftTrimmed := input.toList.dropWhile isInputWhitespace
   String.ofList (leftTrimmed.reverse.dropWhile isInputWhitespace).reverse
@@ -743,7 +743,7 @@ partial def loop (mode : RenderMode) (game : Game) : IO Unit := do
         | some (Except.ok next) =>
             loop mode next
         | none =>
-            match runMoveInput game input with
+            match runPlyInput game input with
             | Except.error message =>
                 IO.println message
                 loop mode game

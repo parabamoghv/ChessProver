@@ -8,8 +8,8 @@ open Chess
 def sq (file rank : BoardIndex) : Square :=
   { file, rank }
 
-/-- A raw move with no promotion request. -/
-def move (src dst : Square) : Move :=
+/-- A raw ply with no promotion request. -/
+def ply (src dst : Square) : Ply :=
   { src, dst, promotion := none }
 
 /-- White king home square. -/
@@ -31,10 +31,10 @@ def d4 : Square := sq 3 3
 def e8 : Square := sq 4 7
 
 /-- White's double pawn march `e2e4`. -/
-def e2e4 : Move := move e2 e4
+def e2e4 : Ply := ply e2 e4
 
 /-- Black's en-passant capture `d4e3`. -/
-def d4e3 : Move := move d4 e3
+def d4e3 : Ply := ply d4 e3
 
 /-- Kings only, plus a white pawn ready to double march. -/
 def boardWithoutCapturer : Board :=
@@ -54,12 +54,12 @@ def gameOfBoard (board : Board) : GameState :=
     enPassantTarget := none }
 
 /-- The double march in a position without an adjacent capturer. -/
-def doubleMarchWithoutCapturer? : Except LegalMoveError GameState :=
-  applyLegalMove (gameOfBoard boardWithoutCapturer) e2e4
+def doubleMarchWithoutCapturer? : Except LegalPlyError GameState :=
+  applyLegalPly (gameOfBoard boardWithoutCapturer) e2e4
 
 /-- The double march in a position with an adjacent black capturer. -/
-def doubleMarchWithCapturer? : Except LegalMoveError GameState :=
-  applyLegalMove (gameOfBoard boardWithCapturer) e2e4
+def doubleMarchWithCapturer? : Except LegalPlyError GameState :=
+  applyLegalPly (gameOfBoard boardWithCapturer) e2e4
 
 /-- Without an adjacent opponent pawn, a double march stores no en-passant target. -/
 def doubleMarchWithoutCapturerClearsTarget : Bool :=
@@ -78,7 +78,7 @@ def enPassantCaptureWorks : Bool :=
   match doubleMarchWithCapturer? with
   | Except.error _ => false
   | Except.ok afterDoubleMarch =>
-      match applyLegalMove afterDoubleMarch d4e3 with
+      match applyLegalPly afterDoubleMarch d4e3 with
       | Except.error _ => false
       | Except.ok afterCapture =>
           decide (afterCapture.board.get e3 = some { color := .black, kind := .pawn }) &&

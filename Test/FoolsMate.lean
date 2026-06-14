@@ -8,31 +8,31 @@ open Chess
 def sq (file rank : BoardIndex) : Square :=
   { file, rank }
 
-/-- A raw move with no promotion request. -/
-def move (src dst : Square) : Move :=
+/-- A raw ply with no promotion request. -/
+def ply (src dst : Square) : Ply :=
   { src, dst, promotion := none }
 
 /-- White weakens the king: `f2f3`. -/
-def f2f3 : Move :=
-  move (sq 5 1) (sq 5 2)
+def f2f3 : Ply :=
+  ply (sq 5 1) (sq 5 2)
 
 /-- Black opens the queen diagonal: `e7e5`. -/
-def e7e5 : Move :=
-  move (sq 4 6) (sq 4 4)
+def e7e5 : Ply :=
+  ply (sq 4 6) (sq 4 4)
 
 /-- White advances the g-pawn two squares: `g2g4`. -/
-def g2g4 : Move :=
-  move (sq 6 1) (sq 6 3)
+def g2g4 : Ply :=
+  ply (sq 6 1) (sq 6 3)
 
 /-- Black delivers Fool's Mate: `d8h4#`. -/
-def d8h4 : Move :=
-  move (sq 3 7) (sq 7 3)
+def d8h4 : Ply :=
+  ply (sq 3 7) (sq 7 3)
 
-/-- Play one move in an expected-success test line. -/
-def thenPlay (game? : Except GameError Game) (move : Move) : Except GameError Game :=
+/-- Play one ply in an expected-success test line. -/
+def thenPlay (game? : Except GameError Game) (ply : Ply) : Except GameError Game :=
   match game? with
   | Except.error error => Except.error error
-  | Except.ok game => game.playMove move
+  | Except.ok game => game.playPly ply
 
 /--
 The Fool's Mate line:

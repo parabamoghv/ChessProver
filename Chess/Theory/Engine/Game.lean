@@ -13,10 +13,10 @@ theorem result?_eq_checkmate_of_isCheckmate_eq_true
     game.result? = some (.checkmate game.current.turn.other) := by
   have hCheck : game.current.inCheck = true :=
     GameState.inCheck_eq_true_of_isCheckmate_eq_true h
-  have hMove : game.current.hasLegalMove = false :=
-    GameState.hasLegalMove_eq_false_of_isCheckmate_eq_true h
+  have hPly : game.current.hasLegalPly = false :=
+    GameState.hasLegalPly_eq_false_of_isCheckmate_eq_true h
   unfold result?
-  simp only [hCheck, hMove, Bool.not_false, ↓reduceIte]
+  simp only [hCheck, hPly, Bool.not_false, ↓reduceIte]
 
 /-- A stalemated non-checkmate game reports stalemate. -/
 theorem result?_eq_stalemate_of_isCheckmate_eq_false_of_isStalemate_eq_true
@@ -26,10 +26,10 @@ theorem result?_eq_stalemate_of_isCheckmate_eq_false_of_isStalemate_eq_true
     game.result? = some .stalemate := by
   have hCheck : game.current.inCheck = false :=
     GameState.inCheck_eq_false_of_isStalemate_eq_true hStale
-  have hMove : game.current.hasLegalMove = false :=
-    GameState.hasLegalMove_eq_false_of_isStalemate_eq_true hStale
+  have hPly : game.current.hasLegalPly = false :=
+    GameState.hasLegalPly_eq_false_of_isStalemate_eq_true hStale
   unfold result?
-  simp only [hCheck, hMove, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
+  simp only [hCheck, hPly, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
 
 /-- A nonterminal game has no result. -/
 theorem result?_eq_none_of_isTerminal_eq_false
@@ -46,49 +46,49 @@ end Result
 
 section PlayMove
 
-/-- If `playMove` succeeds, the input game was not terminal. -/
-theorem isTerminal_eq_false_of_playMove_ok
-    {game next : Game} {move : Move}
-    (h : game.playMove move = Except.ok next) :
+/-- If `playPly` succeeds, the input game was not terminal. -/
+theorem isTerminal_eq_false_of_playPly_ok
+    {game next : Game} {ply : Ply}
+    (h : game.playPly ply = Except.ok next) :
     game.isTerminal = false := by
-  unfold playMove at h
+  unfold playPly at h
   match hTerminal : game.isTerminal with
   | true =>
       simp [hTerminal] at h
   | false =>
       rfl
 
-/-- If `playMove` succeeds, legal validation succeeded for the current state. -/
-theorem exists_validateLegalMove_ok_of_playMove_ok
-    {game next : Game} {move : Move}
-    (h : game.playMove move = Except.ok next) :
-    ∃ legal, validateLegalMove game.current move = Except.ok legal := by
-  unfold playMove at h
+/-- If `playPly` succeeds, legal validation succeeded for the current state. -/
+theorem exists_validateLegalPly_ok_of_playPly_ok
+    {game next : Game} {ply : Ply}
+    (h : game.playPly ply = Except.ok next) :
+    ∃ legal, validateLegalPly game.current ply = Except.ok legal := by
+  unfold playPly at h
   match hTerminal : game.isTerminal with
   | true =>
       simp [hTerminal] at h
   | false =>
       simp [hTerminal] at h
-      match hLegal : validateLegalMove game.current move with
+      match hLegal : validateLegalPly game.current ply with
       | Except.error error =>
           simp [hLegal] at h
       | Except.ok legal =>
           exact ⟨legal, rfl⟩
 
-/-- If `playMove` succeeds, the next current state comes from a legal certificate. -/
-theorem current_eq_legal_next_of_playMove_ok
-    {game next : Game} {move : Move}
-    (h : game.playMove move = Except.ok next) :
+/-- If `playPly` succeeds, the next current state comes from a legal certificate. -/
+theorem current_eq_legal_next_of_playPly_ok
+    {game next : Game} {ply : Ply}
+    (h : game.playPly ply = Except.ok next) :
     ∃ legal,
-      validateLegalMove game.current move = Except.ok legal ∧
+      validateLegalPly game.current ply = Except.ok legal ∧
         next.current = legal.next := by
-  unfold playMove at h
+  unfold playPly at h
   match hTerminal : game.isTerminal with
   | true =>
       simp [hTerminal] at h
   | false =>
       simp [hTerminal] at h
-      match hLegal : validateLegalMove game.current move with
+      match hLegal : validateLegalPly game.current ply with
       | Except.error error =>
           simp [hLegal] at h
       | Except.ok legal =>
@@ -96,18 +96,18 @@ theorem current_eq_legal_next_of_playMove_ok
           rw [← h]
           exact ⟨legal, rfl, rfl⟩
 
-/-- If `playMove` succeeds, the new current state is consed onto history. -/
-theorem history_eq_current_cons_history_of_playMove_ok
-    {game next : Game} {move : Move}
-    (h : game.playMove move = Except.ok next) :
+/-- If `playPly` succeeds, the new current state is consed onto history. -/
+theorem history_eq_current_cons_history_of_playPly_ok
+    {game next : Game} {ply : Ply}
+    (h : game.playPly ply = Except.ok next) :
     next.history = next.current :: game.history := by
-  unfold playMove at h
+  unfold playPly at h
   match hTerminal : game.isTerminal with
   | true =>
       simp [hTerminal] at h
   | false =>
       simp [hTerminal] at h
-      match hLegal : validateLegalMove game.current move with
+      match hLegal : validateLegalPly game.current ply with
       | Except.error error =>
           simp [hLegal] at h
       | Except.ok legal =>
@@ -115,19 +115,19 @@ theorem history_eq_current_cons_history_of_playMove_ok
           rw [← h]
 
 /-- A terminal game rejects further moves. -/
-theorem playMove_error_of_isTerminal_eq_true
-    {game : Game} {move : Move}
+theorem playPly_error_of_isTerminal_eq_true
+    {game : Game} {ply : Ply}
     (h : game.isTerminal = true) :
-    game.playMove move = Except.error .gameAlreadyTerminal := by
-  simp [playMove, h]
+    game.playPly ply = Except.error .gameAlreadyTerminal := by
+  simp [playPly, h]
 
-/-- Legal-validation errors are wrapped by `playMove` when the game is not terminal. -/
-theorem playMove_error_of_validateLegalMove_error
-    {game : Game} {move : Move} {error : LegalMoveError}
+/-- Legal-validation errors are wrapped by `playPly` when the game is not terminal. -/
+theorem playPly_error_of_validateLegalPly_error
+    {game : Game} {ply : Ply} {error : LegalPlyError}
     (hTerminal : game.isTerminal = false)
-    (hLegal : validateLegalMove game.current move = Except.error error) :
-    game.playMove move = Except.error (.legalMoveError error) := by
-  simp [playMove, hTerminal, hLegal]
+    (hLegal : validateLegalPly game.current ply = Except.error error) :
+    game.playPly ply = Except.error (.legalPlyError error) := by
+  simp [playPly, hTerminal, hLegal]
 
 end PlayMove
 

@@ -4,9 +4,9 @@ namespace Chess
 
 /-- Errors produced by the play/history layer. -/
 inductive GameError where
-  /-- The requested move failed legal-move validation. -/
-  | legalMoveError (error : LegalMoveError)
-  /-- A move was requested after the game had already reached a terminal state. -/
+  /-- The requested ply failed legal-ply validation. -/
+  | legalPlyError (error : LegalPlyError)
+  /-- A ply was requested after the game had already reached a terminal state. -/
   | gameAlreadyTerminal
   deriving Repr, DecidableEq
 
@@ -14,11 +14,11 @@ inductive GameError where
 inductive GameResult where
   /-- The side to move is checkmated, so `winner` has won. -/
   | checkmate (winner : Color)
-  /-- The side to move has no legal move but is not in check. -/
+  /-- The side to move has no legal ply but is not in check. -/
   | stalemate
   /-- The current game state has occurred at least three times. -/
   | threefoldRepetition
-  /-- One hundred halfmoves have occurred since the last pawn move or capture. -/
+  /-- One hundred halfmoves have occurred since the last pawn ply or capture. -/
   | fiftyMoveRule
   deriving Repr, DecidableEq
 
@@ -33,13 +33,13 @@ structure Game where
   current : GameState
   /-- Position history, newest first. -/
   history : List GameState
-  /-- Halfmoves since the last pawn move or capture. -/
+  /-- Halfmoves since the last pawn ply or capture. -/
   halfmoveClock : Nat
   deriving Repr, DecidableEq
 
 namespace Game
 
-/-- The initial game before any move has been played. -/
+/-- The initial game before any ply has been played. -/
 def initial : Game :=
   { current := GameState.initial
     history := [GameState.initial]
@@ -60,7 +60,7 @@ def isFiftyMoveRule (game : Game) : Bool :=
 /-- The terminal result, if the game has ended. -/
 def result? (game : Game) : Option GameResult :=
   let checked := game.current.inCheck
-  let hasMove := game.current.hasLegalMove
+  let hasMove := game.current.hasLegalPly
   if !hasMove then
     if checked then
       some (.checkmate game.current.turn.other)
@@ -77,33 +77,33 @@ def result? (game : Game) : Option GameResult :=
 def isTerminal (game : Game) : Bool :=
   game.result?.isSome
 
-/-- Whether the legal move is a pawn move. -/
-def isPawnMove (legal : LegalMove) : Bool :=
+/-- Whether the legal ply is a pawn ply. -/
+def isPawnPly (legal : LegalPly) : Bool :=
   legal.pseudoLegal.piece.kind = .pawn
 
-/-- Whether the legal move captures a piece. -/
-def isCapture (game : Game) (legal : LegalMove) : Bool :=
-  match game.current.board.get legal.pseudoLegal.move.dst with
+/-- Whether the legal ply captures a piece. -/
+def isCapture (game : Game) (legal : LegalPly) : Bool :=
+  match game.current.board.get legal.pseudoLegal.ply.dst with
   | some _ => true
   | none =>
       match legal.pseudoLegal.effect with
       | .enPassant _ => true
       | _ => false
 
-/-- Update the halfmove clock after a legal move. -/
-def nextHalfmoveClock (game : Game) (legal : LegalMove) : Nat :=
-  if isPawnMove legal || isCapture game legal then
+/-- Update the halfmove clock after a legal ply. -/
+def nextHalfmoveClock (game : Game) (legal : LegalPly) : Nat :=
+  if isPawnPly legal || isCapture game legal then
     0
   else
     game.halfmoveClock + 1
 
-/-- Play one move, updating the current state, history, and halfmove clock. -/
-def playMove (game : Game) (move : Move) : Except GameError Game :=
+/-- Play one ply, updating the current state, history, and halfmove clock. -/
+def playPly (game : Game) (ply : Ply) : Except GameError Game :=
   if game.isTerminal then
     Except.error .gameAlreadyTerminal
   else
-    match validateLegalMove game.current move with
-    | Except.error error => Except.error (.legalMoveError error)
+    match validateLegalPly game.current ply with
+    | Except.error error => Except.error (.legalPlyError error)
     | Except.ok legal =>
         Except.ok
           { current := legal.next

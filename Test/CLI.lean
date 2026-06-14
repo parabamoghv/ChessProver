@@ -14,51 +14,51 @@ theorem parseSquare_e4 :
   rfl
 
 /-- The parser accepts ordinary coordinate moves without promotion. -/
-theorem parseMove_e2e4 :
-    Chess.CLI.parseMove "e2e4" =
-      Except.ok ({ src := sq 4 1, dst := sq 4 3, promotion := none } : Move) := by
+theorem parsePly_e2e4 :
+    Chess.CLI.parsePly "e2e4" =
+      Except.ok ({ src := sq 4 1, dst := sq 4 3, promotion := none } : Ply) := by
   rfl
 
 /-- The parser accepts uppercase file characters in coordinate moves. -/
-theorem parseMove_E2E4 :
-    Chess.CLI.parseMove "E2E4" =
-      Except.ok ({ src := sq 4 1, dst := sq 4 3, promotion := none } : Move) := by
+theorem parsePly_E2E4 :
+    Chess.CLI.parsePly "E2E4" =
+      Except.ok ({ src := sq 4 1, dst := sq 4 3, promotion := none } : Ply) := by
   rfl
 
 /-- The parser accepts queen promotion notation. -/
-theorem parseMove_e7e8q :
-    Chess.CLI.parseMove "e7e8q" =
-      Except.ok ({ src := sq 4 6, dst := sq 4 7, promotion := some .queen } : Move) := by
+theorem parsePly_e7e8q :
+    Chess.CLI.parsePly "e7e8q" =
+      Except.ok ({ src := sq 4 6, dst := sq 4 7, promotion := some .queen } : Ply) := by
   rfl
 
 /-- Uppercase file characters do not force the promotion character to lowercase. -/
-theorem parseMove_E7E8q :
-    Chess.CLI.parseMove "E7E8q" =
-      Except.ok ({ src := sq 4 6, dst := sq 4 7, promotion := some .queen } : Move) := by
+theorem parsePly_E7E8q :
+    Chess.CLI.parsePly "E7E8q" =
+      Except.ok ({ src := sq 4 6, dst := sq 4 7, promotion := some .queen } : Ply) := by
   rfl
 
 /-- Uppercase promotion input is accepted separately from lowercase input. -/
-theorem parseMove_E7E8Q :
-    Chess.CLI.parseMove "E7E8Q" =
-      Except.ok ({ src := sq 4 6, dst := sq 4 7, promotion := some .queen } : Move) := by
+theorem parsePly_E7E8Q :
+    Chess.CLI.parsePly "E7E8Q" =
+      Except.ok ({ src := sq 4 6, dst := sq 4 7, promotion := some .queen } : Ply) := by
   rfl
 
 /--
 The parser accepts king promotion notation so that engine validation, rather than parsing,
 rejects it as an illegal promotion piece.
 -/
-theorem parseMove_e7e8k :
-    Chess.CLI.parseMove "e7e8k" =
-      Except.ok ({ src := sq 4 6, dst := sq 4 7, promotion := some .king } : Move) := by
+theorem parsePly_e7e8k :
+    Chess.CLI.parsePly "e7e8k" =
+      Except.ok ({ src := sq 4 6, dst := sq 4 7, promotion := some .king } : Ply) := by
   rfl
 
-/-- Bad move lengths are rejected by the parser. -/
-theorem parseMove_bad_length :
-    Chess.CLI.parseMove "bad" =
-      Except.error (Chess.CLI.ParseError.invalidMoveLength "bad") := by
+/-- Bad ply lengths are rejected by the parser. -/
+theorem parsePly_bad_length :
+    Chess.CLI.parsePly "bad" =
+      Except.error (Chess.CLI.ParseError.invalidPlyLength "bad") := by
   rfl
 
-/-- Input normalization trims surrounding whitespace without lowercasing the move. -/
+/-- Input normalization trims surrounding whitespace without lowercasing the ply. -/
 theorem normalizeInput_trims_preserves_case :
     Chess.CLI.normalizeInput "  E7E8q \r\n" = "E7E8q" := by
   rfl

@@ -1,5 +1,5 @@
 import Chess.Engine.Board
-import Chess.Engine.Move
+import Chess.Engine.Ply
 
 namespace Chess
 
@@ -106,10 +106,10 @@ end Api
 end CastlingRights
 
 /--
-The current game position together with the state needed by legal-move
+The current game position together with the state needed by legal-ply
 validation.
 
-Move counters and repetition history are intentionally kept out of this
+Counters and repetition history are intentionally kept out of this
 structure; those belong to a later play/history layer.
 -/
 structure GameState where
@@ -170,7 +170,7 @@ section Api
 @[simp] theorem initial_castlingRights :
     GameState.initial.castlingRights = CastlingRights.full := rfl
 
-/-- There is no en-passant target before any move has been played. -/
+/-- There is no en-passant target before any ply has been played. -/
 @[simp] theorem initial_enPassantTarget :
     GameState.initial.enPassantTarget = none := rfl
 

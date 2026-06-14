@@ -30,28 +30,28 @@ a small counterexample. Engine changes should be an explicit separate task.
 ## Non-Engine Theory Restrictions
 
 Outside `Chess/Theory/Engine`, theorem statements and definitions should be at
-the legal-move and game-state level.
+the legal-ply and game-state level.
 
 Allowed concepts outside `Chess/Theory/Engine`:
 
 - `GameState`
-- `LegalMove`
-- `validateLegalMove`
-- `applyLegalMove`
+- `LegalPly`
+- `validateLegalPly`
+- `applyLegalPly`
 - `Game`
-- `Game.playMove`
+- `Game.playPly`
 - check, checkmate, stalemate, and other status predicates
-- reachability predicates built from legal moves or played games
+- reachability predicates built from legal plies or played games
 
 Avoid exposing these concepts outside `Chess/Theory/Engine`:
 
 - `Board`
-- `PseudoLegalMove`
-- `validatePseudoLegalMove`
+- `PseudoLegalPly`
+- `validatePseudoLegalPly`
 - piece-specific pseudo-legal movement internals
 - low-level board update details
 
-If a specialized theory needs a fact about boards, pseudo-legal moves, movement,
+If a specialized theory needs a fact about boards, pseudo-legal plies, movement,
 or execution, first prove or import an appropriate reusable lemma from
 `Chess/Theory/Engine`.
 
@@ -68,9 +68,9 @@ in `Chess/Theory/Engine` whenever possible.
 
 Reachability theory should be layered:
 
-1. one legal move from one `GameState` to another;
-2. finite sequences of legal moves;
-3. played-game reachability through `Game.playMove`;
+1. one legal ply from one `GameState` to another;
+2. finite sequences of legal plies;
+3. played-game reachability through `Game.playPly`;
 4. specialized consequences for checkmate, stalemate, draw, and endgames.
 
 The intended high-level theory should quantify over reachable `GameState`s,

@@ -1,173 +1,173 @@
 import Chess.Engine.Board
-import Chess.Engine.Move
+import Chess.Engine.Ply
 
 namespace Chess
 
 namespace Board
 
-/-- Apply a complete ordinary move. -/
-def applyOrdinaryMove (board : Board) (move : Move) : Board :=
-  board.movePiece move.src move.dst
+/-- Apply a complete ordinary ply. -/
+def applyOrdinaryPly (board : Board) (ply : Ply) : Board :=
+  board.movePiece ply.src ply.dst
 
-/-- Apply a complete promotion move. -/
-def applyPromotionMove (board : Board) (move : Move) (kind : PieceKind) : Board :=
-  let board := board.applyOrdinaryMove move
-  match board.get move.dst with
+/-- Apply a complete promotion ply. -/
+def applyPromotionPly (board : Board) (ply : Ply) (kind : PieceKind) : Board :=
+  let board := board.applyOrdinaryPly ply
+  match board.get ply.dst with
   | none => board
-  | some piece => board.set move.dst (some (piece.withKind kind))
+  | some piece => board.set ply.dst (some (piece.withKind kind))
 
-/-- Apply a complete en-passant move. -/
-def applyEnPassantMove (board : Board) (move : Move) (capturedPawn : Square) : Board :=
-  (board.applyOrdinaryMove move).remove capturedPawn
+/-- Apply a complete en-passant ply. -/
+def applyEnPassantPly (board : Board) (ply : Ply) (capturedPawn : Square) : Board :=
+  (board.applyOrdinaryPly ply).remove capturedPawn
 
 /--
-Apply a complete castling move as an atomic two-piece relocation.
+Apply a complete castling ply as an atomic two-piece relocation.
 
 The king and rook are read before any squares are updated. This supports
 Chess960-style castling positions where the king and rook may swap squares.
 -/
-def applyCastleMove
+def applyCastlePly
     (board : Board) (kingSrc kingDst rookSrc rookDst : Square) : Board :=
   let king := board.get kingSrc
   let rook := board.get rookSrc
   (((board.set kingSrc none).set rookSrc none).set kingDst king).set rookDst rook
 
 /--
-Apply a validated move effect.
+Apply a validated ply effect.
 
 Ordinary, promotion, and en-passant execute by moving the piece from source to
 destination, with promotion and en-passant performing one additional update.
 Castling is atomic so Chess960-style king/rook swaps preserve both original
 pieces.
 -/
-def applyMoveEffect (board : Board) (move : Move) (effect : MoveEffect) : Board :=
+def applyPlyEffect (board : Board) (ply : Ply) (effect : PlyEffect) : Board :=
   match effect with
-  | .ordinary => board.applyOrdinaryMove move
-  | .promotion kind => board.applyPromotionMove move kind
-  | .enPassant capturedPawn => board.applyEnPassantMove move capturedPawn
-  | .castle rookSrc rookDst => board.applyCastleMove move.src move.dst rookSrc rookDst
+  | .ordinary => board.applyOrdinaryPly ply
+  | .promotion kind => board.applyPromotionPly ply kind
+  | .enPassant capturedPawn => board.applyEnPassantPly ply capturedPawn
+  | .castle rookSrc rookDst => board.applyCastlePly ply.src ply.dst rookSrc rookDst
 
 section Api
 
-section MoveEffectBranches
+section PlyEffectBranches
 
-/-- An ordinary effect is just an ordinary move. -/
-@[simp] theorem applyMoveEffect_ordinary (board : Board) (move : Move) :
-    board.applyMoveEffect move MoveEffect.ordinary = board.applyOrdinaryMove move := rfl
+/-- An ordinary effect is just an ordinary ply. -/
+@[simp] theorem applyPlyEffect_ordinary (board : Board) (ply : Ply) :
+    board.applyPlyEffect ply PlyEffect.ordinary = board.applyOrdinaryPly ply := rfl
 
-/-- A promotion effect is executed by the promotion move executor. -/
-@[simp] theorem applyMoveEffect_promotion
-    (board : Board) (move : Move) (kind : PieceKind) :
-    board.applyMoveEffect move (.promotion kind) = board.applyPromotionMove move kind := rfl
+/-- A promotion effect is executed by the promotion ply executor. -/
+@[simp] theorem applyPlyEffect_promotion
+    (board : Board) (ply : Ply) (kind : PieceKind) :
+    board.applyPlyEffect ply (.promotion kind) = board.applyPromotionPly ply kind := rfl
 
-/-- An en-passant effect is executed by the en-passant move executor. -/
-@[simp] theorem applyMoveEffect_enPassant
-    (board : Board) (move : Move) (capturedPawn : Square) :
-    board.applyMoveEffect move (.enPassant capturedPawn) =
-      board.applyEnPassantMove move capturedPawn := rfl
+/-- An en-passant effect is executed by the en-passant ply executor. -/
+@[simp] theorem applyPlyEffect_enPassant
+    (board : Board) (ply : Ply) (capturedPawn : Square) :
+    board.applyPlyEffect ply (.enPassant capturedPawn) =
+      board.applyEnPassantPly ply capturedPawn := rfl
 
-/-- A castling effect is executed by the atomic castling move executor. -/
-@[simp] theorem applyMoveEffect_castle
-    (board : Board) (move : Move) (rookSrc rookDst : Square) :
-    board.applyMoveEffect move (.castle rookSrc rookDst) =
-      board.applyCastleMove move.src move.dst rookSrc rookDst := rfl
+/-- A castling effect is executed by the atomic castling ply executor. -/
+@[simp] theorem applyPlyEffect_castle
+    (board : Board) (ply : Ply) (rookSrc rookDst : Square) :
+    board.applyPlyEffect ply (.castle rookSrc rookDst) =
+      board.applyCastlePly ply.src ply.dst rookSrc rookDst := rfl
 
-end MoveEffectBranches
+end PlyEffectBranches
 
 section Ordinary
 
-/-- An ordinary move sends the original source contents to the destination. -/
-@[simp] theorem get_applyOrdinaryMove_dst (board : Board) (move : Move) :
-    (board.applyOrdinaryMove move).get move.dst = board.get move.src := by
-  simp only [applyOrdinaryMove, get_movePiece_dst]
+/-- An ordinary ply sends the original source contents to the destination. -/
+@[simp] theorem get_applyOrdinaryPly_dst (board : Board) (ply : Ply) :
+    (board.applyOrdinaryPly ply).get ply.dst = board.get ply.src := by
+  simp only [applyOrdinaryPly, get_movePiece_dst]
 
-/-- An ordinary move empties the source when source and destination are different. -/
-theorem get_applyOrdinaryMove_src
-    (board : Board) {move : Move} (h : move.src ≠ move.dst) :
-    (board.applyOrdinaryMove move).get move.src = none := by
-  simpa only [applyOrdinaryMove] using get_movePiece_src board h
+/-- An ordinary ply empties the source when source and destination are different. -/
+theorem get_applyOrdinaryPly_src
+    (board : Board) {ply : Ply} (h : ply.src ≠ ply.dst) :
+    (board.applyOrdinaryPly ply).get ply.src = none := by
+  simpa only [applyOrdinaryPly] using get_movePiece_src board h
 
-/-- An ordinary move leaves every square other than source and destination unchanged. -/
-theorem get_applyOrdinaryMove_other
-    (board : Board) {move : Move} {square : Square}
-    (hSrc : square ≠ move.src) (hDst : square ≠ move.dst) :
-    (board.applyOrdinaryMove move).get square = board.get square := by
-  simpa only [applyOrdinaryMove] using get_movePiece_other board hSrc hDst
+/-- An ordinary ply leaves every square other than source and destination unchanged. -/
+theorem get_applyOrdinaryPly_other
+    (board : Board) {ply : Ply} {square : Square}
+    (hSrc : square ≠ ply.src) (hDst : square ≠ ply.dst) :
+    (board.applyOrdinaryPly ply).get square = board.get square := by
+  simpa only [applyOrdinaryPly] using get_movePiece_other board hSrc hDst
 
 /-- An ordinary effect sends the original source contents to the destination. -/
-@[simp] theorem get_applyMoveEffect_ordinary_dst (board : Board) (move : Move) :
-    (board.applyMoveEffect move MoveEffect.ordinary).get move.dst = board.get move.src := by
-  simp only [applyMoveEffect_ordinary, get_applyOrdinaryMove_dst]
+@[simp] theorem get_applyPlyEffect_ordinary_dst (board : Board) (ply : Ply) :
+    (board.applyPlyEffect ply PlyEffect.ordinary).get ply.dst = board.get ply.src := by
+  simp only [applyPlyEffect_ordinary, get_applyOrdinaryPly_dst]
 
 /-- An ordinary effect empties the source when source and destination are different. -/
-theorem get_applyMoveEffect_ordinary_src
-    (board : Board) {move : Move} (h : move.src ≠ move.dst) :
-    (board.applyMoveEffect move MoveEffect.ordinary).get move.src = none := by
-  exact get_applyOrdinaryMove_src board h
+theorem get_applyPlyEffect_ordinary_src
+    (board : Board) {ply : Ply} (h : ply.src ≠ ply.dst) :
+    (board.applyPlyEffect ply PlyEffect.ordinary).get ply.src = none := by
+  exact get_applyOrdinaryPly_src board h
 
 /-- An ordinary effect leaves every square other than source and destination unchanged. -/
-theorem get_applyMoveEffect_ordinary_other
-    (board : Board) {move : Move} {square : Square}
-    (hSrc : square ≠ move.src) (hDst : square ≠ move.dst) :
-    (board.applyMoveEffect move MoveEffect.ordinary).get square = board.get square := by
-  exact get_applyOrdinaryMove_other board hSrc hDst
+theorem get_applyPlyEffect_ordinary_other
+    (board : Board) {ply : Ply} {square : Square}
+    (hSrc : square ≠ ply.src) (hDst : square ≠ ply.dst) :
+    (board.applyPlyEffect ply PlyEffect.ordinary).get square = board.get square := by
+  exact get_applyOrdinaryPly_other board hSrc hDst
 
 end Ordinary
 
 section Promotion
 
-/-- A promotion move empties the source when source and destination are different. -/
-theorem get_applyPromotionMove_src
-    (board : Board) {move : Move} (kind : PieceKind)
-    (h : move.src ≠ move.dst) :
-    (board.applyPromotionMove move kind).get move.src = none := by
-  simp only [applyPromotionMove, get_applyOrdinaryMove_dst]
-  match board.get move.src with
+/-- A promotion ply empties the source when source and destination are different. -/
+theorem get_applyPromotionPly_src
+    (board : Board) {ply : Ply} (kind : PieceKind)
+    (h : ply.src ≠ ply.dst) :
+    (board.applyPromotionPly ply kind).get ply.src = none := by
+  simp only [applyPromotionPly, get_applyOrdinaryPly_dst]
+  match board.get ply.src with
   | none =>
-      exact get_applyOrdinaryMove_src board h
+      exact get_applyOrdinaryPly_src board h
   | some piece =>
       rw [get_set_other]
-      · exact get_applyOrdinaryMove_src board h
+      · exact get_applyOrdinaryPly_src board h
       · exact h
 
 /--
-A promotion move puts the promoted source piece on the destination.
+A promotion ply puts the promoted source piece on the destination.
 
 If the source was empty, the destination is empty; otherwise the source piece's
 color is preserved and its kind is replaced by the promotion kind.
 -/
-@[simp] theorem get_applyPromotionMove_dst
-    (board : Board) (move : Move) (kind : PieceKind) :
-    (board.applyPromotionMove move kind).get move.dst =
-      (board.get move.src).map (fun piece => piece.withKind kind) := by
-  simp only [applyPromotionMove, get_applyOrdinaryMove_dst]
-  match h : board.get move.src with
+@[simp] theorem get_applyPromotionPly_dst
+    (board : Board) (ply : Ply) (kind : PieceKind) :
+    (board.applyPromotionPly ply kind).get ply.dst =
+      (board.get ply.src).map (fun piece => piece.withKind kind) := by
+  simp only [applyPromotionPly, get_applyOrdinaryPly_dst]
+  match h : board.get ply.src with
   | none =>
-      rw [get_applyOrdinaryMove_dst, h]
+      rw [get_applyOrdinaryPly_dst, h]
       rfl
   | some piece =>
       simp only [Option.map_some, get_set_same]
 
-/-- A promotion move leaves every square other than source and destination unchanged. -/
-theorem get_applyPromotionMove_other
-    (board : Board) {move : Move} (kind : PieceKind) {square : Square}
-    (hSrc : square ≠ move.src) (hDst : square ≠ move.dst) :
-    (board.applyPromotionMove move kind).get square = board.get square := by
-  simp only [applyPromotionMove, get_applyOrdinaryMove_dst]
-  match board.get move.src with
+/-- A promotion ply leaves every square other than source and destination unchanged. -/
+theorem get_applyPromotionPly_other
+    (board : Board) {ply : Ply} (kind : PieceKind) {square : Square}
+    (hSrc : square ≠ ply.src) (hDst : square ≠ ply.dst) :
+    (board.applyPromotionPly ply kind).get square = board.get square := by
+  simp only [applyPromotionPly, get_applyOrdinaryPly_dst]
+  match board.get ply.src with
   | none =>
-      exact get_applyOrdinaryMove_other board hSrc hDst
+      exact get_applyOrdinaryPly_other board hSrc hDst
   | some piece =>
       rw [get_set_other]
-      · exact get_applyOrdinaryMove_other board hSrc hDst
+      · exact get_applyOrdinaryPly_other board hSrc hDst
       · exact hDst
 
 /-- A promotion effect empties the source when source and destination are different. -/
-theorem get_applyMoveEffect_promotion_src
-    (board : Board) {move : Move} (kind : PieceKind)
-    (h : move.src ≠ move.dst) :
-    (board.applyMoveEffect move (.promotion kind)).get move.src = none := by
-  exact get_applyPromotionMove_src board kind h
+theorem get_applyPlyEffect_promotion_src
+    (board : Board) {ply : Ply} (kind : PieceKind)
+    (h : ply.src ≠ ply.dst) :
+    (board.applyPlyEffect ply (.promotion kind)).get ply.src = none := by
+  exact get_applyPromotionPly_src board kind h
 
 /--
 A promotion effect puts the promoted source piece on the destination.
@@ -175,123 +175,123 @@ A promotion effect puts the promoted source piece on the destination.
 If the source was empty, the destination is empty; otherwise the source piece's
 color is preserved and its kind is replaced by the promotion kind.
 -/
-@[simp] theorem get_applyMoveEffect_promotion_dst
-    (board : Board) (move : Move) (kind : PieceKind) :
-    (board.applyMoveEffect move (.promotion kind)).get move.dst =
-      (board.get move.src).map (fun piece => piece.withKind kind) := by
-  simp only [applyMoveEffect_promotion, get_applyPromotionMove_dst]
+@[simp] theorem get_applyPlyEffect_promotion_dst
+    (board : Board) (ply : Ply) (kind : PieceKind) :
+    (board.applyPlyEffect ply (.promotion kind)).get ply.dst =
+      (board.get ply.src).map (fun piece => piece.withKind kind) := by
+  simp only [applyPlyEffect_promotion, get_applyPromotionPly_dst]
 
 /-- A promotion effect leaves every square other than source and destination unchanged. -/
-theorem get_applyMoveEffect_promotion_other
-    (board : Board) {move : Move} (kind : PieceKind) {square : Square}
-    (hSrc : square ≠ move.src) (hDst : square ≠ move.dst) :
-    (board.applyMoveEffect move (.promotion kind)).get square = board.get square := by
-  exact get_applyPromotionMove_other board kind hSrc hDst
+theorem get_applyPlyEffect_promotion_other
+    (board : Board) {ply : Ply} (kind : PieceKind) {square : Square}
+    (hSrc : square ≠ ply.src) (hDst : square ≠ ply.dst) :
+    (board.applyPlyEffect ply (.promotion kind)).get square = board.get square := by
+  exact get_applyPromotionPly_other board kind hSrc hDst
 
 end Promotion
 
 section EnPassant
 
 /-- En passant removes the captured pawn square. -/
-@[simp] theorem get_applyEnPassantMove_capturedPawn
-    (board : Board) (move : Move) (capturedPawn : Square) :
-    (board.applyEnPassantMove move capturedPawn).get capturedPawn = none := by
-  simp only [applyEnPassantMove, get_remove_same]
+@[simp] theorem get_applyEnPassantPly_capturedPawn
+    (board : Board) (ply : Ply) (capturedPawn : Square) :
+    (board.applyEnPassantPly ply capturedPawn).get capturedPawn = none := by
+  simp only [applyEnPassantPly, get_remove_same]
 
-/-- An en-passant move empties the source when source and destination are different. -/
-theorem get_applyEnPassantMove_src
-    (board : Board) {move : Move} (capturedPawn : Square)
-    (hDst : move.src ≠ move.dst) :
-    (board.applyEnPassantMove move capturedPawn).get move.src = none := by
-  unfold applyEnPassantMove
-  match Decidable.em (move.src = capturedPawn) with
+/-- An en-passant ply empties the source when source and destination are different. -/
+theorem get_applyEnPassantPly_src
+    (board : Board) {ply : Ply} (capturedPawn : Square)
+    (hDst : ply.src ≠ ply.dst) :
+    (board.applyEnPassantPly ply capturedPawn).get ply.src = none := by
+  unfold applyEnPassantPly
+  match Decidable.em (ply.src = capturedPawn) with
   | Or.inl hCaptured =>
       rw [hCaptured]
-      exact get_remove_same (board.applyOrdinaryMove move) capturedPawn
+      exact get_remove_same (board.applyOrdinaryPly ply) capturedPawn
   | Or.inr hCaptured =>
       rw [get_remove_other]
-      · exact get_applyOrdinaryMove_src board hDst
+      · exact get_applyOrdinaryPly_src board hDst
       · exact hCaptured
 
-/-- An en-passant move keeps the destination equal to the original source piece. -/
-theorem get_applyEnPassantMove_dst
-    (board : Board) {move : Move} {capturedPawn : Square}
-    (h : move.dst ≠ capturedPawn) :
-    (board.applyEnPassantMove move capturedPawn).get move.dst =
-      board.get move.src := by
-  unfold applyEnPassantMove
+/-- An en-passant ply keeps the destination equal to the original source piece. -/
+theorem get_applyEnPassantPly_dst
+    (board : Board) {ply : Ply} {capturedPawn : Square}
+    (h : ply.dst ≠ capturedPawn) :
+    (board.applyEnPassantPly ply capturedPawn).get ply.dst =
+      board.get ply.src := by
+  unfold applyEnPassantPly
   rw [get_remove_other]
-  · exact get_applyOrdinaryMove_dst board move
+  · exact get_applyOrdinaryPly_dst board ply
   · exact h
 
-/-- An en-passant move leaves squares other than source, destination, and capture square unchanged. -/
-theorem get_applyEnPassantMove_other
-    (board : Board) {move : Move} {capturedPawn square : Square}
-    (hSrc : square ≠ move.src) (hDst : square ≠ move.dst)
+/-- An en-passant ply leaves squares other than source, destination, and capture square unchanged. -/
+theorem get_applyEnPassantPly_other
+    (board : Board) {ply : Ply} {capturedPawn square : Square}
+    (hSrc : square ≠ ply.src) (hDst : square ≠ ply.dst)
     (hCaptured : square ≠ capturedPawn) :
-    (board.applyEnPassantMove move capturedPawn).get square = board.get square := by
-  unfold applyEnPassantMove
+    (board.applyEnPassantPly ply capturedPawn).get square = board.get square := by
+  unfold applyEnPassantPly
   rw [get_remove_other]
-  · exact get_applyOrdinaryMove_other board hSrc hDst
+  · exact get_applyOrdinaryPly_other board hSrc hDst
   · exact hCaptured
 
 /-- An en-passant effect empties the source when source and destination are different. -/
-theorem get_applyMoveEffect_enPassant_src
-    (board : Board) {move : Move} (capturedPawn : Square)
-    (hDst : move.src ≠ move.dst) :
-    (board.applyMoveEffect move (.enPassant capturedPawn)).get move.src = none := by
-  exact get_applyEnPassantMove_src board capturedPawn hDst
+theorem get_applyPlyEffect_enPassant_src
+    (board : Board) {ply : Ply} (capturedPawn : Square)
+    (hDst : ply.src ≠ ply.dst) :
+    (board.applyPlyEffect ply (.enPassant capturedPawn)).get ply.src = none := by
+  exact get_applyEnPassantPly_src board capturedPawn hDst
 
 /-- An en-passant effect keeps the destination equal to the original source piece. -/
-theorem get_applyMoveEffect_enPassant_dst
-    (board : Board) {move : Move} {capturedPawn : Square}
-    (h : move.dst ≠ capturedPawn) :
-    (board.applyMoveEffect move (.enPassant capturedPawn)).get move.dst =
-      board.get move.src := by
-  exact get_applyEnPassantMove_dst board h
+theorem get_applyPlyEffect_enPassant_dst
+    (board : Board) {ply : Ply} {capturedPawn : Square}
+    (h : ply.dst ≠ capturedPawn) :
+    (board.applyPlyEffect ply (.enPassant capturedPawn)).get ply.dst =
+      board.get ply.src := by
+  exact get_applyEnPassantPly_dst board h
 
-/-- An en-passant effect removes the captured pawn after the pawn move. -/
-@[simp] theorem get_applyMoveEffect_enPassant_capturedPawn
-    (board : Board) (move : Move) (capturedPawn : Square) :
-    (board.applyMoveEffect move (.enPassant capturedPawn)).get capturedPawn = none := by
-  simp only [applyMoveEffect_enPassant, get_applyEnPassantMove_capturedPawn]
+/-- An en-passant effect removes the captured pawn after the pawn ply. -/
+@[simp] theorem get_applyPlyEffect_enPassant_capturedPawn
+    (board : Board) (ply : Ply) (capturedPawn : Square) :
+    (board.applyPlyEffect ply (.enPassant capturedPawn)).get capturedPawn = none := by
+  simp only [applyPlyEffect_enPassant, get_applyEnPassantPly_capturedPawn]
 
 /-- An en-passant effect leaves squares other than source, destination, and capture square unchanged. -/
-theorem get_applyMoveEffect_enPassant_other
-    (board : Board) {move : Move} {capturedPawn square : Square}
-    (hSrc : square ≠ move.src) (hDst : square ≠ move.dst)
+theorem get_applyPlyEffect_enPassant_other
+    (board : Board) {ply : Ply} {capturedPawn square : Square}
+    (hSrc : square ≠ ply.src) (hDst : square ≠ ply.dst)
     (hCaptured : square ≠ capturedPawn) :
-    (board.applyMoveEffect move (.enPassant capturedPawn)).get square = board.get square := by
-  exact get_applyEnPassantMove_other board hSrc hDst hCaptured
+    (board.applyPlyEffect ply (.enPassant capturedPawn)).get square = board.get square := by
+  exact get_applyEnPassantPly_other board hSrc hDst hCaptured
 
 end EnPassant
 
 section Castling
 
 /-- Atomic castling puts the original rook source contents on the rook destination. -/
-@[simp] theorem get_applyCastleMove_rookDst
+@[simp] theorem get_applyCastlePly_rookDst
     (board : Board) (kingSrc kingDst rookSrc rookDst : Square) :
-    (board.applyCastleMove kingSrc kingDst rookSrc rookDst).get rookDst =
+    (board.applyCastlePly kingSrc kingDst rookSrc rookDst).get rookDst =
       board.get rookSrc := by
-  simp only [applyCastleMove, get_set_same]
+  simp only [applyCastlePly, get_set_same]
 
 /-- Atomic castling puts the original king source contents on the king destination. -/
-theorem get_applyCastleMove_kingDst
+theorem get_applyCastlePly_kingDst
     (board : Board) {kingSrc kingDst rookSrc rookDst : Square}
     (hRookDst : kingDst ≠ rookDst) :
-    (board.applyCastleMove kingSrc kingDst rookSrc rookDst).get kingDst =
+    (board.applyCastlePly kingSrc kingDst rookSrc rookDst).get kingDst =
       board.get kingSrc := by
-  unfold applyCastleMove
+  unfold applyCastlePly
   rw [get_set_other]
   · simp only [get_set_same]
   · exact hRookDst
 
 /-- Atomic castling empties the king source unless a final square writes back to it. -/
-theorem get_applyCastleMove_kingSrc
+theorem get_applyCastlePly_kingSrc
     (board : Board) {kingSrc kingDst rookSrc rookDst : Square}
     (hKingDst : kingSrc ≠ kingDst) (hRookDst : kingSrc ≠ rookDst) :
-    (board.applyCastleMove kingSrc kingDst rookSrc rookDst).get kingSrc = none := by
-  unfold applyCastleMove
+    (board.applyCastlePly kingSrc kingDst rookSrc rookDst).get kingSrc = none := by
+  unfold applyCastlePly
   rw [get_set_other]
   · rw [get_set_other]
     · match Decidable.em (kingSrc = rookSrc) with
@@ -306,25 +306,25 @@ theorem get_applyCastleMove_kingSrc
   · exact hRookDst
 
 /-- Atomic castling empties the rook source unless a final square writes back to it. -/
-theorem get_applyCastleMove_rookSrc
+theorem get_applyCastlePly_rookSrc
     (board : Board) {kingSrc kingDst rookSrc rookDst : Square}
     (hKingDst : rookSrc ≠ kingDst) (hRookDst : rookSrc ≠ rookDst) :
-    (board.applyCastleMove kingSrc kingDst rookSrc rookDst).get rookSrc = none := by
-  unfold applyCastleMove
+    (board.applyCastlePly kingSrc kingDst rookSrc rookDst).get rookSrc = none := by
+  unfold applyCastlePly
   rw [get_set_other]
   · rw [get_set_other]
     · exact get_set_same (board.set kingSrc none) rookSrc none
     · exact hKingDst
   · exact hRookDst
 
-/-- Atomic castling leaves every square outside the king and rook move squares unchanged. -/
-theorem get_applyCastleMove_other
+/-- Atomic castling leaves every square outside the king and rook ply squares unchanged. -/
+theorem get_applyCastlePly_other
     (board : Board) {kingSrc kingDst rookSrc rookDst square : Square}
     (hKingSrc : square ≠ kingSrc) (hKingDst : square ≠ kingDst)
     (hRookSrc : square ≠ rookSrc) (hRookDst : square ≠ rookDst) :
-    (board.applyCastleMove kingSrc kingDst rookSrc rookDst).get square =
+    (board.applyCastlePly kingSrc kingDst rookSrc rookDst).get square =
       board.get square := by
-  unfold applyCastleMove
+  unfold applyCastlePly
   rw [get_set_other]
   · rw [get_set_other]
     · rw [get_set_other]
@@ -334,79 +334,79 @@ theorem get_applyCastleMove_other
   · exact hRookDst
 
 /-- A castling effect leaves the king destination equal to the original king source piece. -/
-theorem get_applyMoveEffect_castle_kingDst
-    (board : Board) {move : Move} {rookSrc rookDst : Square}
-    (hRookDst : move.dst ≠ rookDst) :
-    (board.applyMoveEffect move (.castle rookSrc rookDst)).get move.dst =
-      board.get move.src := by
-  exact get_applyCastleMove_kingDst board hRookDst
+theorem get_applyPlyEffect_castle_kingDst
+    (board : Board) {ply : Ply} {rookSrc rookDst : Square}
+    (hRookDst : ply.dst ≠ rookDst) :
+    (board.applyPlyEffect ply (.castle rookSrc rookDst)).get ply.dst =
+      board.get ply.src := by
+  exact get_applyCastlePly_kingDst board hRookDst
 
 /-- A castling effect empties the king source under the usual distinctness assumptions. -/
-theorem get_applyMoveEffect_castle_kingSrc
-    (board : Board) {move : Move} {rookSrc rookDst : Square}
-    (hKing : move.src ≠ move.dst) (hRookDst : move.src ≠ rookDst) :
-    (board.applyMoveEffect move (.castle rookSrc rookDst)).get move.src = none := by
-  exact get_applyCastleMove_kingSrc board hKing hRookDst
+theorem get_applyPlyEffect_castle_kingSrc
+    (board : Board) {ply : Ply} {rookSrc rookDst : Square}
+    (hKing : ply.src ≠ ply.dst) (hRookDst : ply.src ≠ rookDst) :
+    (board.applyPlyEffect ply (.castle rookSrc rookDst)).get ply.src = none := by
+  exact get_applyCastlePly_kingSrc board hKing hRookDst
 
 /-- A castling effect empties the rook source when the rook moves to a different square. -/
-theorem get_applyMoveEffect_castle_rookSrc
-    (board : Board) {move : Move} {rookSrc rookDst : Square}
-    (hKingDst : rookSrc ≠ move.dst) (hRookDst : rookSrc ≠ rookDst) :
-    (board.applyMoveEffect move (.castle rookSrc rookDst)).get rookSrc = none := by
-  exact get_applyCastleMove_rookSrc board hKingDst hRookDst
+theorem get_applyPlyEffect_castle_rookSrc
+    (board : Board) {ply : Ply} {rookSrc rookDst : Square}
+    (hKingDst : rookSrc ≠ ply.dst) (hRookDst : rookSrc ≠ rookDst) :
+    (board.applyPlyEffect ply (.castle rookSrc rookDst)).get rookSrc = none := by
+  exact get_applyCastlePly_rookSrc board hKingDst hRookDst
 
 /-- A castling effect moves the original rook source contents to the rook destination. -/
-@[simp] theorem get_applyMoveEffect_castle_rookDst
-    (board : Board) (move : Move) (rookSrc rookDst : Square) :
-    (board.applyMoveEffect move (.castle rookSrc rookDst)).get rookDst =
+@[simp] theorem get_applyPlyEffect_castle_rookDst
+    (board : Board) (ply : Ply) (rookSrc rookDst : Square) :
+    (board.applyPlyEffect ply (.castle rookSrc rookDst)).get rookDst =
       board.get rookSrc := by
-  simp only [applyMoveEffect_castle, get_applyCastleMove_rookDst]
+  simp only [applyPlyEffect_castle, get_applyCastlePly_rookDst]
 
-/-- A castling effect leaves every square outside the king and rook move squares unchanged. -/
-theorem get_applyMoveEffect_castle_other
-    (board : Board) {move : Move} {rookSrc rookDst square : Square}
-    (hKingSrc : square ≠ move.src) (hKingDst : square ≠ move.dst)
+/-- A castling effect leaves every square outside the king and rook ply squares unchanged. -/
+theorem get_applyPlyEffect_castle_other
+    (board : Board) {ply : Ply} {rookSrc rookDst square : Square}
+    (hKingSrc : square ≠ ply.src) (hKingDst : square ≠ ply.dst)
     (hRookSrc : square ≠ rookSrc) (hRookDst : square ≠ rookDst) :
-    (board.applyMoveEffect move (.castle rookSrc rookDst)).get square = board.get square := by
-  exact get_applyCastleMove_other board hKingSrc hKingDst hRookSrc hRookDst
+    (board.applyPlyEffect ply (.castle rookSrc rookDst)).get square = board.get square := by
+  exact get_applyCastlePly_other board hKingSrc hKingDst hRookSrc hRookDst
 
 end Castling
 
 section Empty
 
-/-- An ordinary move on the empty board leaves the board empty. -/
-@[simp] theorem applyOrdinaryMove_empty (move : Move) :
-    Board.empty.applyOrdinaryMove move = Board.empty := by
-  simp [applyOrdinaryMove, movePiece]
+/-- An ordinary ply on the empty board leaves the board empty. -/
+@[simp] theorem applyOrdinaryPly_empty (ply : Ply) :
+    Board.empty.applyOrdinaryPly ply = Board.empty := by
+  simp [applyOrdinaryPly, movePiece]
 
-/-- A promotion move on the empty board leaves the board empty. -/
-@[simp] theorem applyPromotionMove_empty (move : Move) (kind : PieceKind) :
-    Board.empty.applyPromotionMove move kind = Board.empty := by
-  simp [applyPromotionMove]
+/-- A promotion ply on the empty board leaves the board empty. -/
+@[simp] theorem applyPromotionPly_empty (ply : Ply) (kind : PieceKind) :
+    Board.empty.applyPromotionPly ply kind = Board.empty := by
+  simp [applyPromotionPly]
 
-/-- An en-passant move on the empty board leaves the board empty. -/
-@[simp] theorem applyEnPassantMove_empty (move : Move) (capturedPawn : Square) :
-    Board.empty.applyEnPassantMove move capturedPawn = Board.empty := by
-  simp [applyEnPassantMove, remove]
+/-- An en-passant ply on the empty board leaves the board empty. -/
+@[simp] theorem applyEnPassantPly_empty (ply : Ply) (capturedPawn : Square) :
+    Board.empty.applyEnPassantPly ply capturedPawn = Board.empty := by
+  simp [applyEnPassantPly, remove]
 
-/-- A castling move on the empty board leaves the board empty. -/
-@[simp] theorem applyCastleMove_empty
+/-- A castling ply on the empty board leaves the board empty. -/
+@[simp] theorem applyCastlePly_empty
     (kingSrc kingDst rookSrc rookDst : Square) :
-    Board.empty.applyCastleMove kingSrc kingDst rookSrc rookDst = Board.empty := by
-  simp [applyCastleMove]
+    Board.empty.applyCastlePly kingSrc kingDst rookSrc rookDst = Board.empty := by
+  simp [applyCastlePly]
 
-/-- Applying any interpreted move effect to the empty board leaves the board empty. -/
-@[simp] theorem applyMoveEffect_empty (move : Move) (effect : MoveEffect) :
-    Board.empty.applyMoveEffect move effect = Board.empty := by
+/-- Applying any interpreted ply effect to the empty board leaves the board empty. -/
+@[simp] theorem applyPlyEffect_empty (ply : Ply) (effect : PlyEffect) :
+    Board.empty.applyPlyEffect ply effect = Board.empty := by
   cases effect with
   | ordinary =>
-      exact applyOrdinaryMove_empty move
+      exact applyOrdinaryPly_empty ply
   | promotion kind =>
-      exact applyPromotionMove_empty move kind
+      exact applyPromotionPly_empty ply kind
   | enPassant capturedPawn =>
-      exact applyEnPassantMove_empty move capturedPawn
+      exact applyEnPassantPly_empty ply capturedPawn
   | castle rookSrc rookDst =>
-      exact applyCastleMove_empty move.src move.dst rookSrc rookDst
+      exact applyCastlePly_empty ply.src ply.dst rookSrc rookDst
 
 end Empty
 

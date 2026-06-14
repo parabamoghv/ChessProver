@@ -8,44 +8,44 @@ open Chess
 def sq (file rank : BoardIndex) : Square :=
   { file, rank }
 
-/-- A raw move with no promotion request. -/
-def move (src dst : Square) : Move :=
+/-- A raw ply with no promotion request. -/
+def ply (src dst : Square) : Ply :=
   { src, dst, promotion := none }
 
-/-- White's first move in the Scholar's Mate test: `e2e4`. -/
-def e2e4 : Move :=
-  move (sq 4 1) (sq 4 3)
+/-- White's first ply in the Scholar's Mate test: `e2e4`. -/
+def e2e4 : Ply :=
+  ply (sq 4 1) (sq 4 3)
 
 /-- Black shuffles the queenside knight out: `b8a6`. -/
-def b8a6 : Move :=
-  move (sq 1 7) (sq 0 5)
+def b8a6 : Ply :=
+  ply (sq 1 7) (sq 0 5)
 
 /-- White develops the queen: `d1h5`. -/
-def d1h5 : Move :=
-  move (sq 3 0) (sq 7 4)
+def d1h5 : Ply :=
+  ply (sq 3 0) (sq 7 4)
 
 /-- Black shuffles the queenside knight back: `a6b8`. -/
-def a6b8 : Move :=
-  move (sq 0 5) (sq 1 7)
+def a6b8 : Ply :=
+  ply (sq 0 5) (sq 1 7)
 
 /-- White develops the bishop: `f1c4`. -/
-def f1c4 : Move :=
-  move (sq 5 0) (sq 2 3)
+def f1c4 : Ply :=
+  ply (sq 5 0) (sq 2 3)
 
 /-- White delivers mate with `Qxf7#`: `h5f7`. -/
-def h5f7 : Move :=
-  move (sq 7 4) (sq 5 6)
+def h5f7 : Ply :=
+  ply (sq 7 4) (sq 5 6)
 
-/-- Play one move in an expected-success test line. -/
-def thenPlay (game? : Except GameError Game) (move : Move) : Except GameError Game :=
+/-- Play one ply in an expected-success test line. -/
+def thenPlay (game? : Except GameError Game) (ply : Ply) : Except GameError Game :=
   match game? with
   | Except.error error => Except.error error
-  | Except.ok game => game.playMove move
+  | Except.ok game => game.playPly ply
 
 /--
 The Scholar's Mate line with Black only shuffling the queenside knight.
 
-The move order is:
+The ply order is:
 `1. e4 Na6 2. Qh5 Nb8 3. Bc4 Na6 4. Qxf7#`.
 -/
 def scholarsMateGame? : Except GameError Game :=

@@ -23,7 +23,7 @@ Chess/
     Geometry.lean
     Piece.lean
     Board.lean
-    Move.lean
+    Ply.lean
     Execution.lean
     Movement.lean
     PseudoLegal.lean
@@ -62,7 +62,7 @@ The intended dependency flow is:
 Geometry
   → Piece
   → Board
-  → Move
+  → Ply
   → Execution
   → Movement
   → PseudoLegal
@@ -75,42 +75,42 @@ Geometry
 Conceptually:
 
 - `Geometry.lean`, `Piece.lean`, and `Board.lean` define the static data layer;
-- `Move.lean` defines raw move data and interpreted move effects;
+- `Ply.lean` defines raw ply data and interpreted ply effects;
 - `Execution.lean` defines deterministic board updates from interpreted effects;
 - `Movement.lean` defines reusable movement, attack-shape, pawn-march,
   castling-shape, and square-control predicates;
 - `PseudoLegal.lean` checks board-local movement and shape rules only;
 - `GameState.lean` defines stateful chess data such as turn and castling/en-passant state;
 - `Legal.lean` checks stateful legality: turn, castling rights, en-passant target matching,
-  king safety, legal move enumeration, checkmate, and stalemate;
+  king safety, legal ply enumeration, checkmate, and stalemate;
 - `Game.lean` defines played games, history, repetition, fifty-move status,
-  terminal results, and `Game.playMove`;
+  terminal results, and `Game.playPly`;
 - `Cli.lean` parses and renders, but does not define chess rules.
 
 Important split:
 
 ```text
-validatePseudoLegalMove :
-  Board → Move → Except PseudoLegalMoveError PseudoLegalMove
+validatePseudoLegalPly :
+  Board → Ply → Except PseudoLegalPlyError PseudoLegalPly
 
-validateLegalMove :
-  GameState → Move → Except LegalMoveError LegalMove
+validateLegalPly :
+  GameState → Ply → Except LegalPlyError LegalPly
 ```
 
 Pseudo-legal validation is board-local. Legal validation is game-state-local.
 
 Consequences:
 
-- en passant can be a pseudo-legal move when the board has the en-passant shape; the
+- en passant can be a pseudo-legal ply when the board has the en-passant shape; the
   matching en-passant target is checked only in `Legal.lean`;
-- castling can be a pseudo-legal move when the board has the castling shape; castling
+- castling can be a pseudo-legal ply when the board has the castling shape; castling
   rights and king-safety along the path are checked only in `Legal.lean`;
-- moving the wrong color is not a `PseudoLegalMoveError`; it is a
-  `LegalMoveError`.
+- moving the wrong color is not a `PseudoLegalPlyError`; it is a
+  `LegalPlyError`.
 
 ## Phase 1: Engine Core
 
-The engine should separate board representation, move execution, move
+The engine should separate board representation, ply execution, ply
 validation, game state, attack detection, and game termination.
 
 ### Geometry and Board
@@ -147,7 +147,7 @@ prototype.
 At this stage, `Board` does not need many setup rules. The more important idea
 is that boards become chess-relevant when they arise from legal play. Long-term,
 the central predicate should be reachability from the initial game state by
-legal moves.
+legal plies.
 
 Suggested board names:
 
@@ -215,7 +215,7 @@ Geometry API lemmas:
 - [x] `Square.offset?_zero_zero`;
 - [x] `allSquares_length`.
 
-### Pieces and Move Intent
+### Pieces and Ply Intent
 
 A piece should contain a color and kind:
 
@@ -232,21 +232,21 @@ structure Piece where
   kind : PieceKind
 ```
 
-A raw move should be small. It records source, destination, and optional
+A raw ply should be small. It records source, destination, and optional
 promotion choice. Castling and en passant are not raw special instructions;
 they are interpreted later from the board shape.
 
 ```lean
-structure Move where
+structure Ply where
   src : Square
   dst : Square
   promotion : Option PieceKind := none
 ```
 
-Validation should return the interpreted effect of the move:
+Validation should return the interpreted effect of the ply:
 
 ```lean
-inductive MoveEffect where
+inductive PlyEffect where
   | ordinary
   | promotion (kind : PieceKind)
   | enPassant (capturedPawn : Square)
@@ -255,11 +255,11 @@ inductive MoveEffect where
 
 Promotion kind appears twice for a reason:
 
-- `Move.promotion` is optional requested data;
-- `MoveEffect.promotion kind` is the accepted, validated interpretation.
+- `Ply.promotion` is optional requested data;
+- `PlyEffect.promotion kind` is the accepted, validated interpretation.
 
-If a pawn reaches the final rank without `Move.promotion`, validation should
-raise `missingPromotion`. If `Move.promotion` is present but the move is not a
+If a pawn reaches the final rank without `Ply.promotion`, validation should
+raise `missingPromotion`. If `Ply.promotion` is present but the ply is not a
 pseudo-legal promotion shape, validation should reject it.
 
 Ordinary, promotion, and en-passant moves relocate the moving piece from `src`
@@ -268,76 +268,76 @@ to `dst`. Promotion and en passant then perform one extra board update:
 - promotion: replace the piece at `dst` with the promoted kind;
 - en passant: remove the captured pawn square;
 
-Castling is represented by the king source/destination in `Move` plus rook
-source/destination in `MoveEffect.castle`, but execution is atomic: read the
+Castling is represented by the king source/destination in `Ply` plus rook
+source/destination in `PlyEffect.castle`, but execution is atomic: read the
 king and rook first, clear both source squares, then place both final pieces.
 This supports Chess960-style positions where the king and rook may swap squares.
 
-Suggested move names:
+Suggested ply names:
 
-- [x] `Move`: raw user/engine move intent;
-- [x] `MoveEffect`: the validated execution effect inferred from board shape;
+- [x] `Ply`: raw user/engine ply intent;
+- [x] `PlyEffect`: the validated execution effect inferred from board shape;
 - [x] `CastleSide`: kingside or queenside;
 - [x] `enPassantTarget : Option Square`: normalized game-state target for an
   actually available en-passant capture;
-- [x] `PseudoLegalMove`: a certificate that a move satisfies piece movement and board
+- [x] `PseudoLegalPly`: a certificate that a ply satisfies piece movement and board
   shape rules;
-- [x] `LegalMove`: a certificate that a pseudo-legal move also satisfies state rules
+- [x] `LegalPly`: a certificate that a pseudo-legal ply also satisfies state rules
   and king safety.
 
-### Move Execution
+### Ply Execution
 
-Move execution should be a small board update function. It should not decide
-whether a move satisfies chess rules; it should only perform the requested board
+Ply execution should be a small board update function. It should not decide
+whether a ply satisfies chess rules; it should only perform the requested board
 transformation.
 
-`MoveEffect` is board-only. It records how the board changes, not how the full
+`PlyEffect` is board-only. It records how the board changes, not how the full
 `GameState` changes. In particular, a pawn double march remains an ordinary
-board move; its en-passant consequence is computed later during game-state
+board update; its en-passant consequence is computed later during game-state
 update.
 
 Execution rules:
 
-- ordinary move: destination receives the source piece, source becomes empty;
-- promotion: ordinary move, then replace the destination piece with the requested
+- ordinary ply: destination receives the source piece, source becomes empty;
+- promotion: ordinary ply, then replace the destination piece with the requested
   promotion kind;
-- en passant: ordinary move, then remove the captured pawn square;
+- en passant: ordinary ply, then remove the captured pawn square;
 - castling: atomically relocate king and rook using snapshots of their original
   source squares.
 
 Execution should be total and deterministic for any interpreted
-`MoveEffect`. The validation layers are responsible for producing meaningful
+`PlyEffect`. The validation layers are responsible for producing meaningful
 effects.
 
 This layer should be deterministic and easy to prove facts about.
 
 Suggested execution names:
 
-- [x] `Board.applyMoveEffect`;
-- [x] `Board.applyOrdinaryMove`;
-- [x] `Board.applyPromotionMove`;
-- [x] `Board.applyEnPassantMove`;
-- [x] `Board.applyCastleMove`.
+- [x] `Board.applyPlyEffect`;
+- [x] `Board.applyOrdinaryPly`;
+- [x] `Board.applyPromotionPly`;
+- [x] `Board.applyEnPassantPly`;
+- [x] `Board.applyCastlePly`.
 
 Pseudocode:
 
 ```lean
-def Board.applyOrdinaryMove (board : Board) (move : Move) : Board :=
-  board.movePiece move.src move.dst
+def Board.applyOrdinaryPly (board : Board) (ply : Ply) : Board :=
+  board.movePiece ply.src ply.dst
 
-def Board.applyPromotionMove
-    (board : Board) (move : Move) (kind : PieceKind) : Board :=
-  let board := board.applyOrdinaryMove move
-  match board.get move.dst with
+def Board.applyPromotionPly
+    (board : Board) (ply : Ply) (kind : PieceKind) : Board :=
+  let board := board.applyOrdinaryPly ply
+  match board.get ply.dst with
   | none => board
   | some piece =>
-      board.set move.dst (some { piece with kind := kind })
+      board.set ply.dst (some { piece with kind := kind })
 
-def Board.applyEnPassantMove
-    (board : Board) (move : Move) (capturedPawn : Square) : Board :=
-  (board.applyOrdinaryMove move).remove capturedPawn
+def Board.applyEnPassantPly
+    (board : Board) (ply : Ply) (capturedPawn : Square) : Board :=
+  (board.applyOrdinaryPly ply).remove capturedPawn
 
-def Board.applyCastleMove
+def Board.applyCastlePly
     (board : Board) (kingSrc kingDst rookSrc rookDst : Square) : Board :=
   let king := board.get kingSrc
   let rook := board.get rookSrc
@@ -347,14 +347,14 @@ def Board.applyCastleMove
     |> Board.set kingDst king
     |> Board.set rookDst rook
 
-def Board.applyMoveEffect
-    (board : Board) (move : Move) (effect : MoveEffect) : Board :=
+def Board.applyPlyEffect
+    (board : Board) (ply : Ply) (effect : PlyEffect) : Board :=
   match effect with
-  | .ordinary => board.applyOrdinaryMove move
-  | .promotion kind => board.applyPromotionMove move kind
-  | .enPassant capturedPawn => board.applyEnPassantMove move capturedPawn
+  | .ordinary => board.applyOrdinaryPly ply
+  | .promotion kind => board.applyPromotionPly ply kind
+  | .enPassant capturedPawn => board.applyEnPassantPly ply capturedPawn
   | .castle rookSrc rookDst =>
-      board.applyCastleMove move.src move.dst rookSrc rookDst
+      board.applyCastlePly ply.src ply.dst rookSrc rookDst
 ```
 
 The exact Lean implementation may avoid pipeline notation if it makes proofs
@@ -363,14 +363,14 @@ simpler. The important part is that the update order is fixed and documented.
 Execution API lemmas:
 
 - [x] effect branches reduce to their full executors:
-  `applyMoveEffect_ordinary`, `applyMoveEffect_promotion`,
-  `applyMoveEffect_enPassant`, `applyMoveEffect_castle`;
-- [x] ordinary move destination/source/other-square lemmas;
-- [x] promotion move destination/source/other-square lemmas;
-- [x] en-passant move destination/source/captured-pawn/other-square lemmas;
+  `applyPlyEffect_ordinary`, `applyPlyEffect_promotion`,
+  `applyPlyEffect_enPassant`, `applyPlyEffect_castle`;
+- [x] ordinary ply destination/source/other-square lemmas;
+- [x] promotion ply destination/source/other-square lemmas;
+- [x] en-passant ply destination/source/captured-pawn/other-square lemmas;
 - [x] atomic castling king/rook destination/source/other-square lemmas;
-- [x] `applyMoveEffect` square lemmas factor through the direct executor lemmas;
-- [x] empty-board sanity lemmas for every executor and every `MoveEffect`.
+- [x] `applyPlyEffect` square lemmas factor through the direct executor lemmas;
+- [x] empty-board sanity lemmas for every executor and every `PlyEffect`.
 
 Current proof-style conventions:
 
@@ -407,25 +407,25 @@ Next movement task:
 
 ### Pseudo-Legal Moves
 
-Pseudo-legal moves are built on top of move intent, the current board, and
+Pseudo-legal plies are built on top of ply intent, the current board, and
 execution. They check board-local movement and shape facts only.
 
-Pseudo-legal move validation must not depend on `GameState`.
+Pseudo-legal ply validation must not depend on `GameState`.
 
-Pseudo-legal move checks:
+Pseudo-legal ply checks:
 
 - [x] source square contains a piece;
 - [x] target square does not contain a piece of the moving color;
 - [x] ordinary moves satisfy the piece movement pattern;
-- [x] sliding pieces do not move through occupied squares;
-- [x] pawns move in the correct direction;
+- [x] sliding pieces do not ply through occupied squares;
+- [x] pawns ply in the correct direction;
 - [x] captures land on opponent pieces, except for en passant shape;
 - [x] promotion starts from the penultimate rank and lands on the final rank;
 - [x] promotion piece is queen, rook, bishop, or knight;
-- [x] castling shape is a king move from home square to the castling target;
+- [x] castling shape is a king ply from home square to the castling target;
 - [x] raw castling board facts hold: home king and rook, empty between-squares, and
   correct rook side;
-- [x] en passant shape holds: pawn on fifth rank, diagonal move to empty square,
+- [x] en passant shape holds: pawn on fifth rank, diagonal ply to empty square,
   opponent pawn adjacent on the source rank.
 
 This layer should not mention turn, castling rights, en-passant targets, check,
@@ -440,7 +440,7 @@ Piece-specific validation should be considered:
   blockers.
 
 Piece-specific error types can keep proofs local and readable, while the global
-`PseudoLegalMoveError` wraps them.
+`PseudoLegalPlyError` wraps them.
 
 Current implementation note: pseudo-legal castling recognizes classical
 castling board shape. The lower execution layer remains atomic and
@@ -449,16 +449,16 @@ explicitly before enabling it.
 
 Suggested validation names:
 
-- `validatePseudoLegalMove :
-    Board → Move → Except PseudoLegalMoveError PseudoLegalMove`
-- `PseudoLegalMoveError`: source/target/piece-pattern/special-shape errors;
-- `PseudoLegalMove.piece`: the source piece established by validation;
-- `PseudoLegalMove.move`: the original move intent.
-- `PseudoLegalMove.effect`: the interpreted effect inferred from board shape.
+- `validatePseudoLegalPly :
+    Board → Ply → Except PseudoLegalPlyError PseudoLegalPly`
+- `PseudoLegalPlyError`: source/target/piece-pattern/special-shape errors;
+- `PseudoLegalPly.piece`: the source piece established by validation;
+- `PseudoLegalPly.ply`: the original ply intent.
+- `PseudoLegalPly.effect`: the interpreted effect inferred from board shape.
 
 ### Attack/Control API
 
-Build attack detection before legal moves. The first implementation lives in
+Build attack detection before legal plies. The first implementation lives in
 `Movement.lean`; a separate attack file can be introduced later if this API
 grows beyond movement-local predicates.
 
@@ -470,7 +470,7 @@ pieceAttacksSquare board src piece target
 
 Informally, a piece attacks a square if its movement pattern controls that
 square, using board occupancy only for blockers where relevant. This is not
-identical to "there is a pseudo-legal move to that square"; for example, pawns
+identical to "there is a pseudo-legal ply to that square"; for example, pawns
 attack diagonally even when the target square is empty.
 
 Important: the attack API should not mention check. It should only talk about
@@ -491,7 +491,7 @@ king is in check := king square is under attack by the opponent
 
 ### Game State
 
-Legal moves and game status require game state. The state should track:
+Legal plies and game status require game state. The state should track:
 
 ```lean
 structure GameState where
@@ -517,36 +517,36 @@ State components:
 
 ### Legal Moves
 
-Legal moves are pseudo-legal moves plus stateful castling/en-passant and king-safety rules.
+Legal plies are pseudo-legal plies plus stateful castling/en-passant and king-safety rules.
 
 Legal/state update is responsible for consequences that are not board effects,
 including switching turns, updating castling rights, clearing or creating the
 normalized en-passant target, and later updating any play-record counters.
 
-Legal-move checks:
+Legal-ply checks:
 
 - [x] source piece has the side whose turn it is;
-- [x] if the move is castling, the moving side must have the relevant castling
+- [x] if the ply is castling, the playing side must have the relevant castling
   right;
-- [x] if the move is en passant, the move destination must match the current
+- [x] if the ply is en passant, the ply destination must match the current
   en-passant target;
 - [x] while castling, the king must not start on, cross, or land on an attacked
   square;
-- [x] after applying the move, the moving side's king must not be under attack.
+- [x] after applying the ply, the playing side's king must not be under attack.
 
 So the intended layering is:
 
 ```text
-move execution
-  → pseudo-legal move validation
-  → legal move validation
+ply execution
+  → pseudo-legal ply validation
+  → legal ply validation
 ```
 
 More precisely:
 
 ```lean
-validateLegalMove game move := do
-  let pseudo ← validatePseudoLegalMove game.board move
+validateLegalPly game ply := do
+  let pseudo ← validatePseudoLegalPly game.board ply
   checkTurn game.turn pseudo.piece
   checkCastlingRights game pseudo
   checkEnPassantTarget game pseudo
@@ -555,27 +555,27 @@ validateLegalMove game move := do
 
 Suggested legal API names:
 
-- [x] `validateLegalMove : GameState → Move → Except LegalMoveError LegalMove`
-- [x] `LegalMove.pseudoLegal : PseudoLegalMove`
-- [x] `LegalMove.next : GameState`
-- [x] `applyLegalMove : GameState → Move → Except LegalMoveError GameState`
-- [x] `Legal.candidateMoves : List Move`
-- [x] `Legal.legalMoves : GameState → List LegalMove`
+- [x] `validateLegalPly : GameState → Ply → Except LegalPlyError LegalPly`
+- [x] `LegalPly.pseudoLegal : PseudoLegalPly`
+- [x] `LegalPly.next : GameState`
+- [x] `applyLegalPly : GameState → Ply → Except LegalPlyError GameState`
+- [x] `Legal.candidatePlies : List Ply`
+- [x] `Legal.legalPlies : GameState → List LegalPly`
 - [x] `Legal.inCheck : GameState → Bool`
-- [x] `Legal.hasLegalMove : GameState → Bool`
-- [x] `Legal.hasNoLegalMove : GameState → Bool`
+- [x] `Legal.hasLegalPly : GameState → Bool`
+- [x] `Legal.hasNoLegalPly : GameState → Bool`
 - [x] `Legal.isCheckmate : GameState → Bool`
 - [x] `Legal.isStalemate : GameState → Bool`
 
-Implementation note: `Legal.legalMoves` still builds the full list of legal
-moves, but terminal detection uses `Legal.hasLegalMove`, an early-exit search
+Implementation note: `Legal.legalPlies` still builds the full list of legal
+plies, but terminal detection uses `Legal.hasLegalPly`, an early-exit search
 over candidates. This keeps checkmate/stalemate detection responsive in the CLI.
 
 Current legal-state updates:
 
-- [x] board updated through `Board.applyMoveEffect`;
-- [x] turn flips after a legal move;
-- [x] castling rights are removed after king moves, rook moves from a home
+- [x] board updated through `Board.applyPlyEffect`;
+- [x] turn flips after a legal ply;
+- [x] castling rights are removed after king moves, rook plies from a home
   square, or a rook is captured on a home square;
 - [x] an en-passant target is created only after a pawn double march with at
   least one adjacent opponent pawn able to capture;
@@ -588,15 +588,15 @@ moves, not baked into the lower movement layer.
 
 Game termination conditions:
 
-- [x] no legal moves for the side to move;
+- [x] no legal plies for the side to move;
 - [x] threefold repetition;
 - [x] fifty-move rule.
 
 Status definitions:
 
 - [x] check: current-side king safety predicate;
-- [x] checkmate: in check and no legal moves;
-- [x] stalemate: not in check and no legal moves;
+- [x] checkmate: in check and no legal plies;
+- [x] stalemate: not in check and no legal plies;
 - [x] draw by repetition;
 - [x] draw by fifty-move rule.
 
@@ -610,7 +610,7 @@ The play/history layer lives in `Game.lean`:
 - [x] `Game.isTerminal`;
 - [x] `GameResult`;
 - [x] `Game.result?`;
-- [x] `Game.playMove`.
+- [x] `Game.playPly`.
 
 ## Phase 2: Engine API and Basic Proofs
 
@@ -628,17 +628,17 @@ Initial proof targets:
 - [x] `Board.toPieceList` equality iff pointwise lookup equality;
 - [x] structural `DecidableEq Board` through the vector;
 - [x] initial material counts for rooks, bishops, knights, king, queen, and pawns;
-- [x] successful pseudo-legal move has a source piece;
-- [x] successful legal move has a pseudo-legal certificate;
-- [x] successful legal move has the correct turn color;
-- [x] successful legal move does not leave the moving side's king in check;
-- [x] successful legal move passes castling/en-passant helper validators;
-- [x] successful `applyLegalMove` corresponds to successful `validateLegalMove`;
-- [x] successful `Game.playMove` gives a legal certificate;
-- [x] successful `Game.playMove` updates current state and history;
-- [x] one-step reachability is legal move application;
-- [x] `hasLegalMove` iff there is an `applyLegalMove` successor;
-- [x] one-step reachability implies the player who just moved is not in check.
+- [x] successful pseudo-legal ply has a source piece;
+- [x] successful legal ply has a pseudo-legal certificate;
+- [x] successful legal ply has the correct turn color;
+- [x] successful legal ply does not leave the playing side's king in check;
+- [x] successful legal ply passes castling/en-passant helper validators;
+- [x] successful `applyLegalPly` corresponds to successful `validateLegalPly`;
+- [x] successful `Game.playPly` gives a legal certificate;
+- [x] successful `Game.playPly` updates current state and history;
+- [x] one-step reachability is legal ply application;
+- [x] `hasLegalPly` iff there is an `applyLegalPly` successor;
+- [x] one-step reachability implies the player who just played is not in check.
 
 These theorems should be developed alongside the engine, not after the engine
 is already large.
@@ -653,7 +653,7 @@ Executable Lean tests live under `Test/` and are built by Lake.
   checks `Game.result? = some (.checkmate .black)`.
 - [x] `Test.EnPassant`: checks normalized en-passant target creation, clearing,
   and capture execution.
-- [x] `Test.CLI`: checks move parsing, simple rendering, and full exact FEN setup.
+- [x] `Test.CLI`: checks ply parsing, simple rendering, and full exact FEN setup.
 
 ## Phase 3: CLI Parser and Player
 
@@ -685,8 +685,8 @@ Player responsibilities:
 
 - [x] render the board;
 - [x] show side to move;
-- [ ] show legal moves from `Legal.legalMoves`;
-- [x] apply moves through `Game.playMove`;
+- [ ] show legal plies from `Legal.legalPlies`;
+- [x] apply moves through `Game.playPly`;
 - [x] display legal and game errors;
 - [x] display terminal results from `Game.result?`.
 
@@ -699,17 +699,17 @@ Once the engine API is stable, develop higher-level theory.
 ### Reachability Theory
 
 The first reachability layer is `OneStepReachable source target`, meaning that
-`target` is obtained from `source` by applying one legal move.
+`target` is obtained from `source` by applying one legal ply.
 
 Current reachability facts:
 
-- [x] one-step reachability is equivalent to an `applyLegalMove` witness;
+- [x] one-step reachability is equivalent to an `applyLegalPly` witness;
 - [x] one-step reachability is equivalent to a successful legal validator
   certificate;
-- [x] a state has a legal move iff it has some one-step reachable successor;
-- [x] after a one-step reachable move, the player who just moved is not in
+- [x] a state has a legal ply iff it has some one-step reachable successor;
+- [x] after a one-step reachable ply, the player who just played is not in
   check;
-- [x] `ReachableIn n source target` tracks exact legal-move length;
+- [x] `ReachableIn n source target` tracks exact legal-ply length;
 - [x] `Reachable source target` means `target` is reachable in some number of
   steps;
 - [x] `Reachable'` is the constructor-style reflexive-transitive closure of
@@ -721,21 +721,21 @@ Current reachability facts:
 - [x] reachability from the actual initial position is defined as reachability
   from `GameState.initial`;
 - [x] `ColorCanAlwaysMove` and `BothColorsCanAlwaysMove` formalize reachable
-  futures where a side, or both sides, always have a legal move;
+  futures where a side, or both sides, always have a legal ply;
 - [x] `ColorCannotCheckmate` and `NeitherColorCanCheckmate` formalize reachable
   futures where a side, or both sides, can never deliver checkmate;
-- [x] if a color can always move, then the opponent cannot checkmate that color.
+- [x] if a color can always ply, then the opponent cannot checkmate that color.
 
 Next reachability layers:
 
-- [ ] finite reachability by an explicit list of legal moves;
-- [ ] played-game reachability using `Game.playMove`;
+- [ ] finite reachability by an explicit list of legal plies;
+- [ ] played-game reachability using `Game.playPly`;
 - [ ] connections between reachable positions, material predicates, and
   endgame theory.
 
 ### Mate Detection
 
-Define checkmate and stalemate predicates in terms of attack and legal moves.
+Define checkmate and stalemate predicates in terms of attack and legal plies.
 Then prove they agree with executable status detection.
 
 ### Mate in N
@@ -743,7 +743,7 @@ Then prove they agree with executable status detection.
 Define a color-blind forced mate predicate:
 
 - mate in `0` means the current state is already checkmate;
-- mate in `n + 1` means the winning side has a legal move such that all legal
+- mate in `n + 1` means the winning side has a legal ply such that all legal
   replies preserve mate in `n` or less.
 
 This should be a theorem-facing predicate first, with executable search added
