@@ -724,7 +724,11 @@ Current reachability facts:
   futures where a side, or both sides, always have a legal ply;
 - [x] `ColorCannotCheckmate` and `NeitherColorCanCheckmate` formalize reachable
   futures where a side, or both sides, can never deliver checkmate;
-- [x] if a color can always ply, then the opponent cannot checkmate that color.
+- [x] if a color can always ply, then the opponent cannot checkmate that color;
+- [x] color-blind `HasMateInPly` and `GetsMatedInPly` are defined by mutual
+  recursion over one-step reachability;
+- [x] basic mate-in-ply API covers zero/successor unfolding, immediate mate,
+  legal-ply existence, and the impossibility of `GetsMatedInPly 1`.
 
 Next reachability layers:
 
@@ -740,14 +744,18 @@ Then prove they agree with executable status detection.
 
 ### Mate in N
 
-Define a color-blind forced mate predicate:
+The first color-blind forced mate predicates now live in
+`Chess/Theory/Reachability.lean`:
 
-- mate in `0` means the current state is already checkmate;
-- mate in `n + 1` means the winning side has a legal ply such that all legal
-  replies preserve mate in `n` or less.
+- `HasMateInPly 0 game` is false;
+- `HasMateInPly (n + 1) game` means the side to play has a legal one-step
+  continuation to a state where the opponent `GetsMatedInPly n`;
+- `GetsMatedInPly 0 game` means `game.isCheckmate = true`;
+- `GetsMatedInPly (n + 1) game` means the side to play has a legal ply and
+  every legal one-step continuation gives the opponent `HasMateInPly n`.
 
-This should be a theorem-facing predicate first, with executable search added
-later.
+The predicate is theorem-facing first. Executable mate search can be added
+later as a separate layer and proved sound against these definitions.
 
 ### Endgame Theory
 

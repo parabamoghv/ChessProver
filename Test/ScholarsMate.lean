@@ -1,4 +1,5 @@
 import Chess.Engine.Game
+import Chess.Theory.Reachability
 
 namespace ChessTest.ScholarsMate
 
@@ -42,6 +43,25 @@ def thenPlay (game? : Except GameError Game) (ply : Ply) : Except GameError Game
   | Except.error error => Except.error error
   | Except.ok game => game.playPly ply
 
+/-- Forget the error branch of an `Except`, keeping successful values as `some`. -/
+def exceptOk? {ε α : Type} (result : Except ε α) : Option α :=
+  match result with
+  | Except.ok value => some value
+  | Except.error _error => none
+
+/-- If the successful projection of an `Except` is `some value`, then the `Except` was `ok value`. -/
+theorem except_eq_ok_of_exceptOk?_eq_some
+    {ε α : Type} {result : Except ε α} {value : α}
+    (h : exceptOk? result = some value) :
+    result = Except.ok value := by
+  cases result with
+  | ok actual =>
+      simp only [exceptOk?] at h
+      rw [Option.some.inj h]
+  | error error =>
+      simp only [exceptOk?] at h
+      cases h
+
 /--
 The Scholar's Mate line with Black only shuffling the queenside knight.
 
@@ -62,6 +82,71 @@ def scholarsMateGame? : Except GameError Game :=
         f1c4)
       b8a6)
     h5f7
+
+/--
+The Scholar's Mate test line immediately before White plays `Qxf7#`.
+
+The ply order is:
+`1. e4 Na6 2. Qh5 Nb8 3. Bc4 Na6`.
+-/
+def scholarsMatePenultimateGame? : Except GameError Game :=
+  thenPlay
+    (thenPlay
+      (thenPlay
+        (thenPlay
+          (thenPlay
+            (thenPlay (Except.ok Game.initial) e2e4)
+            b8a6)
+          d1h5)
+        a6b8)
+      f1c4)
+    b8a6
+
+/--
+The game state immediately before White's mating ply `h5f7`.
+
+The fallback branch should never be used; it only keeps the test position as a
+plain `GameState` rather than an `Except`.
+-/
+def scholarsMatePenultimate : GameState :=
+  match scholarsMatePenultimateGame? with
+  | Except.ok game => game.current
+  | Except.error _error => GameState.initial
+
+/--
+The final game state after White's mating ply `h5f7`.
+
+The fallback branch should never be used; it only keeps the final position as a
+plain `GameState` for theorem statements.
+-/
+def scholarsMateFinal : GameState :=
+  match scholarsMateGame? with
+  | Except.ok game => game.current
+  | Except.error _error => GameState.initial
+
+/-- From the penultimate Scholar's Mate state, `h5f7` is a legal ply to the final state. -/
+theorem scholarsMate_apply_h5f7_some :
+    exceptOk? (applyLegalPly scholarsMatePenultimate h5f7) =
+      some scholarsMateFinal := by
+  native_decide
+
+/-- From the penultimate Scholar's Mate state, `h5f7` is a legal ply to the final state. -/
+theorem scholarsMate_apply_h5f7_ok :
+    applyLegalPly scholarsMatePenultimate h5f7 = Except.ok scholarsMateFinal :=
+  except_eq_ok_of_exceptOk?_eq_some scholarsMate_apply_h5f7_some
+
+/-- The final Scholar's Mate state is checkmate. -/
+theorem scholarsMate_final_isCheckmate :
+    scholarsMateFinal.isCheckmate = true := by
+  native_decide
+
+/-- The penultimate Scholar's Mate state has mate in one ply. -/
+theorem scholarsMate_penultimate_hasMateInPly_one :
+    Reachability.HasMateInPly 1 scholarsMatePenultimate := by
+  exact (Reachability.hasMateInPly_one_iff scholarsMatePenultimate).mpr
+    ⟨scholarsMateFinal,
+      ⟨h5f7, scholarsMate_apply_h5f7_ok⟩,
+      scholarsMate_final_isCheckmate⟩
 
 /-- The final result of the Scholar's Mate test line. -/
 def scholarsMateResult? : Except GameError (Option GameResult) :=

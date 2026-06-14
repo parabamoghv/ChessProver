@@ -79,8 +79,8 @@ Implemented theory files:
 - `Chess/Theory/Reachability.lean`: one-step reachability by legal ply
   application, counted `ReachableIn n`, existential finite reachability,
   reachability from the initial state, legal-ply existence bridges,
-  always-continue/cannot-checkmate predicates, and the fact that the player who
-  just played is not in check.
+  always-continue/cannot-checkmate predicates, color-blind mate-in-ply
+  predicates, and the fact that the player who just played is not in check.
 
 Executable tests:
 

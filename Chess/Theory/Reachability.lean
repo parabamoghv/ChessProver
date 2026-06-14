@@ -443,6 +443,156 @@ theorem neitherColorCanCheckmate_of_bothColorsCanAlwaysMove
 
 end ContinuationAndMate
 
+section MateInPly
+
+mutual
+
+/--
+The side to play has a forced mate in `n` plies.
+
+At positive depth, this means there is a legal one-step continuation after
+which the opponent is forced to get mated in the remaining number of plies.
+There is no mate in zero plies for the side to play: zero plies means no ply is
+available to deliver mate.
+-/
+def HasMateInPly : Nat → GameState → Prop
+  | 0, _game =>
+      False
+  | n + 1, game =>
+      ∃ next : GameState,
+        OneStepReachable game next ∧
+          GetsMatedInPly n next
+
+/--
+The side to play is forced to get mated in `n` plies.
+
+At depth zero, this is exactly checkmate in the current state. At positive
+depth, the side to play must have at least one legal ply, and every legal
+one-step continuation must give the opponent a forced mate in the remaining
+number of plies. The legal-ply condition prevents stalemate from satisfying the
+universal statement vacuously.
+-/
+def GetsMatedInPly : Nat → GameState → Prop
+  | 0, game =>
+      game.isCheckmate = true
+  | n + 1, game =>
+      game.hasLegalPly = true ∧
+        ∀ next : GameState,
+          OneStepReachable game next →
+            HasMateInPly n next
+
+end
+
+/-- No side has mate in zero plies. -/
+@[simp] theorem hasMateInPly_zero_iff
+    (game : GameState) :
+    HasMateInPly 0 game ↔ False :=
+  Iff.rfl
+
+/-- A side has mate in `n + 1` plies exactly when it has a mating continuation. -/
+@[simp] theorem hasMateInPly_succ_iff
+    (n : Nat) (game : GameState) :
+    HasMateInPly (n + 1) game ↔
+      ∃ next : GameState,
+        OneStepReachable game next ∧
+          GetsMatedInPly n next :=
+  Iff.rfl
+
+/-- Getting mated in zero plies is exactly being checkmated now. -/
+@[simp] theorem getsMatedInPly_zero_iff
+    (game : GameState) :
+    GetsMatedInPly 0 game ↔ game.isCheckmate = true :=
+  Iff.rfl
+
+/--
+At positive depth, getting mated means every legal continuation allows the
+opponent to force mate in the remaining plies.
+-/
+@[simp] theorem getsMatedInPly_succ_iff
+    (n : Nat) (game : GameState) :
+    GetsMatedInPly (n + 1) game ↔
+      game.hasLegalPly = true ∧
+        ∀ next : GameState,
+          OneStepReachable game next →
+            HasMateInPly n next :=
+  Iff.rfl
+
+/-- A side with mate in positive plies has some legal next state. -/
+theorem exists_oneStepReachable_of_hasMateInPly_succ
+    {n : Nat} {game : GameState}
+    (h : HasMateInPly (n + 1) game) :
+    ∃ next : GameState, OneStepReachable game next := by
+  rcases (hasMateInPly_succ_iff n game).mp h with ⟨next, hStep, _hMate⟩
+  exact ⟨next, hStep⟩
+
+/-- A side with mate in positive plies has at least one legal ply. -/
+theorem hasLegalPly_of_hasMateInPly_succ
+    {n : Nat} {game : GameState}
+    (h : HasMateInPly (n + 1) game) :
+    game.hasLegalPly := by
+  rcases exists_oneStepReachable_of_hasMateInPly_succ h with ⟨next, hStep⟩
+  exact hasLegalPly_of_oneStepReachable hStep
+
+/-- A side forced to get mated in positive plies has at least one legal ply. -/
+theorem hasLegalPly_of_getsMatedInPly_succ
+    {n : Nat} {game : GameState}
+    (h : GetsMatedInPly (n + 1) game) :
+    game.hasLegalPly :=
+  by
+    have hLegal : game.hasLegalPly = true :=
+      ((getsMatedInPly_succ_iff n game).mp h).left
+    simpa only [Bool.coe_iff_coe] using hLegal
+
+/-- Immediate mate is the existence of a legal ply to a checkmated state. -/
+theorem hasMateInPly_one_iff
+    (game : GameState) :
+    HasMateInPly 1 game ↔
+      ∃ next : GameState,
+        OneStepReachable game next ∧
+          next.isCheckmate = true := by
+  exact hasMateInPly_succ_iff 0 game
+
+/--
+No side is forced to get mated in exactly one ply under the color-blind
+definition: the side to play would need a legal continuation, but every such
+continuation would have to give the opponent mate in zero plies.
+-/
+theorem not_getsMatedInPly_one
+    (game : GameState) :
+    ¬ GetsMatedInPly 1 game := by
+  intro h
+  have hUnfold := (getsMatedInPly_succ_iff 0 game).mp h
+  have hLegal : game.hasLegalPly := by
+    simpa only [Bool.coe_iff_coe] using hUnfold.left
+  rcases exists_oneStepReachable_of_hasLegalPly game hLegal with ⟨next, hStep⟩
+  have hMateZero : HasMateInPly 0 next :=
+    hUnfold.right next hStep
+  exact hMateZero
+
+/-- Build a positive-depth mate from a mating continuation. -/
+theorem hasMateInPly_succ_intro
+    {n : Nat} {game next : GameState}
+    (hStep : OneStepReachable game next)
+    (hMate : GetsMatedInPly n next) :
+    HasMateInPly (n + 1) game :=
+  (hasMateInPly_succ_iff n game).mpr ⟨next, hStep, hMate⟩
+
+/--
+Build a positive-depth forced-mated state from legal-ply existence and a proof
+that every legal continuation gives the opponent a mate.
+-/
+theorem getsMatedInPly_succ_intro
+    {n : Nat} {game : GameState}
+    (hLegal : game.hasLegalPly = true)
+    (hAll :
+      ∀ next : GameState,
+        OneStepReachable game next →
+          HasMateInPly n next) :
+    GetsMatedInPly (n + 1) game :=
+  (getsMatedInPly_succ_iff n game).mpr ⟨hLegal, hAll⟩
+
+end MateInPly
+
 section ReachableFromInitial
 
 /-- `target` is reachable from the standard initial chess position. -/
