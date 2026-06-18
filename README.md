@@ -7,6 +7,8 @@ not a chess AI.
 
 The project currently builds with Lean 4.30.0.
 
+The code in this repository is generated with OpenAI Codex and reviewed and edited by me.
+
 ## Current Status
 
 The simulator is playable and the core rules are implemented:
