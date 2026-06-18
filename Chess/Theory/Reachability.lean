@@ -12,91 +12,100 @@ namespace Chess
 namespace Reachability
 
 /--
-`target` is reachable from `source` in one step if some legal ply applied to
-`source` produces `target`.
+Data witnessing that `target` is obtained from `source` by one legal ply.
 -/
-def OneStepReachable (source target : GameState) : Prop :=
-  ∃ ply : Ply, applyLegalPly source ply = Except.ok target
+structure OneStep (source target : GameState) where
+  /-- The legal ply witnessing the transition. -/
+  witnessPly : Ply
+  /-- Applying the witness ply to the source produces the target. -/
+  certificate : applyLegalPly source witnessPly = Except.ok target
 
-section OneStepReachable
+section OneStep
 
-/-- Unpack one-step reachability into the ply witnessing it. -/
-theorem exists_applyLegalPly_ok_of_oneStepReachable
+/-- Unpack one-step data into the ply witnessing it. -/
+theorem exists_applyLegalPly_ok_of_oneStep
     {source target : GameState}
-    (h : OneStepReachable source target) :
+    (step : OneStep source target) :
     ∃ ply : Ply, applyLegalPly source ply = Except.ok target :=
-  h
+  ⟨step.witnessPly, step.certificate⟩
 
-/-- A successful legal ply application gives one-step reachability. -/
-theorem oneStepReachable_of_applyLegalPly_ok
+/-- A successful legal ply application gives one-step data. -/
+def oneStep_of_applyLegalPly_ok
     {source target : GameState} {ply : Ply}
     (h : applyLegalPly source ply = Except.ok target) :
-    OneStepReachable source target :=
+    OneStep source target :=
   ⟨ply, h⟩
 
 /--
-One-step reachability is equivalent to the existence of a legal-ply
-certificate whose next state is the target.
+One-step data is equivalent to the existence of a legal-ply certificate whose
+next state is the target.
 -/
-theorem oneStepReachable_iff_exists_validateLegalPly_ok
+theorem oneStep_iff_exists_validateLegalPly_ok
     {source target : GameState} :
-    OneStepReachable source target ↔
+    Nonempty (OneStep source target) ↔
       ∃ ply : Ply,
         ∃ legal : LegalPly,
           validateLegalPly source ply = Except.ok legal ∧
             legal.next = target := by
   constructor
   · intro h
-    rcases h with ⟨ply, hApply⟩
+    rcases h with ⟨step⟩
+    let ply := step.witnessPly
+    have hApply : applyLegalPly source ply = Except.ok target :=
+      step.certificate
     rcases LegalPly.exists_validateLegalPly_ok_of_applyLegalPly_ok hApply with
       ⟨legal, hValidate, hNext⟩
     exact ⟨ply, legal, hValidate, hNext⟩
   · intro h
     rcases h with ⟨ply, legal, hValidate, hNext⟩
-    refine ⟨ply, ?_⟩
+    refine ⟨⟨ply, ?_⟩⟩
     have hApply := LegalPly.applyLegalPly_eq_next_of_validateLegalPly_ok hValidate
     rw [hNext] at hApply
     exact hApply
 
-/-- A successful legal-ply certificate gives one-step reachability. -/
-theorem oneStepReachable_of_validateLegalPly_ok
+/-- A successful legal-ply certificate gives one-step data. -/
+def oneStep_of_validateLegalPly_ok
     {source target : GameState} {ply : Ply} {legal : LegalPly}
     (hValidate : validateLegalPly source ply = Except.ok legal)
     (hNext : legal.next = target) :
-    OneStepReachable source target := by
-  apply oneStepReachable_of_applyLegalPly_ok
+    OneStep source target := by
+  apply oneStep_of_applyLegalPly_ok
   rw [← hNext]
   exact LegalPly.applyLegalPly_eq_next_of_validateLegalPly_ok hValidate
 
 /--
-If `target` is one-step reachable from `source`, then some legal-ply
-certificate has `target` as its next state.
+If `target` is one step from `source`, then some legal-ply certificate has
+`target` as its next state.
 -/
-theorem exists_validateLegalPly_ok_of_oneStepReachable
+theorem exists_validateLegalPly_ok_of_oneStep
     {source target : GameState}
-    (h : OneStepReachable source target) :
+    (step : OneStep source target) :
     ∃ ply : Ply,
       ∃ legal : LegalPly,
         validateLegalPly source ply = Except.ok legal ∧
           legal.next = target :=
-  oneStepReachable_iff_exists_validateLegalPly_ok.mp h
+  (oneStep_iff_exists_validateLegalPly_ok.mp ⟨step⟩)
 
 /-- A legal ply cannot leave the game state unchanged in one step. -/
-theorem not_oneStepReachable_self (game : GameState) :
-    ¬ OneStepReachable game game := by
-  intro h
-  rcases h with ⟨ply, hApply⟩
+theorem not_oneStep_self (game : GameState) :
+    OneStep game game → False := by
+  intro step
+  let ply := step.witnessPly
+  have hApply : applyLegalPly game ply = Except.ok game :=
+    step.certificate
   have hTurn : game.turn = game.turn.other :=
     LegalPly.next_turn_eq_other_of_applyLegalPly_ok hApply
   cases hColor : game.turn <;> simp [hColor] at hTurn
 
 /-- In a one-step reachable transition, the board changes. -/
-theorem board_ne_of_oneStepReachable
+theorem board_ne_of_oneStep
     {game next : GameState}
-    (h : OneStepReachable game next) :
+    (step : OneStep game next) :
     game.board ≠ next.board := by
   intro hBoard
-  rcases h with ⟨ply, hApply⟩
+  let ply := step.witnessPly
+  have hApply : applyLegalPly game ply = Except.ok next :=
+    step.certificate
   rcases LegalPly.source_has_piece_of_applyLegalPly_ok hApply with
     ⟨piece, hSource⟩
   have hEmpty : next.board.get ply.src = none :=
@@ -106,7 +115,7 @@ theorem board_ne_of_oneStepReachable
   rw [hSameGet, hSource] at hEmpty
   contradiction
 
-end OneStepReachable
+end OneStep
 
 section TerminalCases
 
@@ -164,21 +173,23 @@ theorem hasLegalPly_iff_exists_applyLegalPly_ok
   · exact hasLegalPly_of_exists_applyLegalPly_ok game
 
 /-- If some next state is one-step reachable, then the source has a legal ply. -/
-theorem hasLegalPly_of_oneStepReachable
+theorem hasLegalPly_of_oneStep
     {game next : GameState}
-    (h : OneStepReachable game next) :
+    (step : OneStep game next) :
     game.hasLegalPly := by
-  rcases h with ⟨ply, hApply⟩
+  let ply := step.witnessPly
+  have hApply : applyLegalPly game ply = Except.ok next :=
+    step.certificate
   apply hasLegalPly_of_exists_applyLegalPly_ok game
   exact ⟨ply, next, hApply⟩
 
 /-- If a game state has a legal ply, then some next state is one-step reachable. -/
-theorem exists_oneStepReachable_of_hasLegalPly
+theorem exists_oneStep_of_hasLegalPly
     (game : GameState)
     (h : game.hasLegalPly) :
-    ∃ next : GameState, OneStepReachable game next := by
+    ∃ next : GameState, Nonempty (OneStep game next) := by
   rcases exists_applyLegalPly_ok_of_hasLegalPly game h with ⟨ply, next, hApply⟩
-  exact ⟨next, oneStepReachable_of_applyLegalPly_ok hApply⟩
+  exact ⟨next, ⟨oneStep_of_applyLegalPly_ok hApply⟩⟩
 
 /--
 If `next` is one-step reachable from `game`, then the player who just moved is
@@ -187,11 +198,11 @@ not in check in the resulting position.
 Since `next.turn` is the opponent's turn after the ply, we evaluate
 `Legal.inCheck` on `next` with the turn set back to `game.turn`.
 -/
-theorem not_inCheck_moving_turn_of_oneStepReachable
+theorem not_inCheck_moving_turn_of_oneStep
     {game next : GameState}
-    (h : OneStepReachable game next) :
+    (h : OneStep game next) :
     next.board.hasKingInCheck game.turn = false := by
-  rcases exists_validateLegalPly_ok_of_oneStepReachable h with
+  rcases exists_validateLegalPly_ok_of_oneStep h with
     ⟨ply, legal, hValidate, hNext⟩
   have hSafe :=
     LegalPly.not_inCheck_next_with_moving_turn_of_validateLegalPly_ok hValidate
@@ -203,138 +214,82 @@ end TerminalCases
 section GeneralReachability
 
 /--
-`target` is reachable from `source` in exactly `n` legal plies.
+Data witnessing that `target` is reachable from `source` in exactly `n` legal
+plies.
 -/
-inductive ReachableIn : Nat → GameState → GameState → Prop where
-  /-- Every game state is reachable from itself in zero moves. -/
-  | zero (game : GameState) : ReachableIn 0 game game
+inductive ReachablePath : GameState → GameState → Type where
+  /-- Every game state is reachable from itself in zero plies. -/
+  | refl (game : GameState) : ReachablePath game game
   /-- Append one legal ply to an `n`-step reachable game state. -/
-  | succ {n : Nat} {source middle target : GameState} :
-      ReachableIn n source middle →
-      OneStepReachable middle target →
-      ReachableIn (n + 1) source target
+  | cons {source middle target : GameState} :
+      ReachablePath source middle →
+      OneStep middle target →
+      ReachablePath source target
+
+def ReachablePath.length {source target : GameState} (path : ReachablePath source target) : Nat :=
+  match path with
+  | ReachablePath.refl _ => 0
+  | ReachablePath.cons path _ => path.length + 1
 
 /--
-`target` is reachable from `source` if it is reachable in some finite number of
-legal plies.
+`target` is reachable from `source` if there is data witnessing a finite legal
+ply path.
 -/
 def Reachable (source target : GameState) : Prop :=
-  ∃ n : Nat, ReachableIn n source target
-
-/--
-Constructor-style finite reachability.
-
-This is equivalent to `Reachable`, but is sometimes more convenient for
-induction because the constructors do not expose the step count.
--/
-inductive Reachable' : GameState → GameState → Prop where
-  /-- Every game state is reachable from itself by zero moves. -/
-  | refl (game : GameState) : Reachable' game game
-  /-- Append one legal ply to a reachable game state. -/
-  | step {source middle target : GameState} :
-      Reachable' source middle →
-      OneStepReachable middle target →
-      Reachable' source target
+  Nonempty (ReachablePath source target)
 
 /-- Every game state is reachable from itself in zero moves. -/
-theorem reachableIn_zero (game : GameState) :
-    ReachableIn 0 game game :=
-  ReachableIn.zero game
-
-/-- Append one one-step legal ply to an exactly counted reachable chain. -/
-theorem reachableIn_succ
-    {n : Nat} {source middle target : GameState}
-    (hReach : ReachableIn n source middle)
-    (hStep : OneStepReachable middle target) :
-    ReachableIn (n + 1) source target :=
-  ReachableIn.succ hReach hStep
-
-/-- Every game state is reachable from itself. -/
 theorem reachable_refl (game : GameState) :
     Reachable game game :=
-  ⟨0, ReachableIn.zero game⟩
+  ⟨ReachablePath.refl game⟩
+
+/-- Append one one-step legal ply to an exactly counted reachable chain. -/
+theorem reachable_cons
+    {source middle target : GameState}
+    (hReach : Reachable source middle)
+    (hStep : OneStep middle target) :
+    Reachable source target :=
+  by
+    rcases hReach with ⟨path⟩
+    exact ⟨ReachablePath.cons path hStep⟩
 
 /-- Append one one-step legal ply to a reachable chain. -/
 theorem reachable_step
     {source middle target : GameState}
     (hReach : Reachable source middle)
-    (hStep : OneStepReachable middle target) :
+    (hStep : OneStep middle target) :
     Reachable source target := by
-  rcases hReach with ⟨n, hReach⟩
-  exact ⟨n + 1, ReachableIn.succ hReach hStep⟩
+  rcases hReach with ⟨path⟩
+  exact ⟨ReachablePath.cons path hStep⟩
 
 /-- One-step reachability gives finite reachability. -/
-theorem reachable_of_oneStepReachable
+theorem reachable_of_oneStep
     {source target : GameState}
-    (h : OneStepReachable source target) :
+    (h : OneStep source target) :
     Reachable source target :=
-  ⟨1, ReachableIn.succ (ReachableIn.zero source) h⟩
+  by
+    exact ⟨ReachablePath.cons (ReachablePath.refl source) h⟩
 
 /-- A successful legal ply application gives finite reachability. -/
 theorem reachable_of_applyLegalPly_ok
     {source target : GameState} {ply : Ply}
     (h : applyLegalPly source ply = Except.ok target) :
     Reachable source target :=
-  reachable_of_oneStepReachable (oneStepReachable_of_applyLegalPly_ok h)
+  reachable_of_oneStep (oneStep_of_applyLegalPly_ok h)
 
-/-- Counted reachability gives constructor-style reachability. -/
-theorem reachable'_of_reachableIn
-    {n : Nat} {source target : GameState}
-    (h : ReachableIn n source target) :
-    Reachable' source target := by
-  induction h with
-  | zero game =>
-      exact Reachable'.refl game
-  | succ hReach hStep ih =>
-      exact Reachable'.step ih hStep
-
-/-- Existential counted reachability gives constructor-style reachability. -/
-theorem reachable'_of_reachable
-    {source target : GameState}
-    (h : Reachable source target) :
-    Reachable' source target := by
-  rcases h with ⟨n, hReach⟩
-  exact reachable'_of_reachableIn hReach
-
-/-- Constructor-style reachability gives existential counted reachability. -/
-theorem reachable_of_reachable'
-    {source target : GameState}
-    (h : Reachable' source target) :
-    Reachable source target := by
-  induction h with
-  | refl =>
-      exact reachable_refl _
-  | step hReach hStep ih =>
-      exact reachable_step ih hStep
-
-/-- `Reachable` and the constructor-style closure `Reachable'` are equivalent. -/
-theorem reachable_iff_reachable'
-    {source target : GameState} :
-    Reachable source target ↔ Reachable' source target := by
-  constructor
-  · exact reachable'_of_reachable
-  · exact reachable_of_reachable'
-
-/-- Constructor-style finite reachability is transitive. -/
-theorem reachable'_trans
-    {source middle target : GameState}
-    (hLeft : Reachable' source middle)
-    (hRight : Reachable' middle target) :
-    Reachable' source target := by
-  induction hRight with
-  | refl =>
-      exact hLeft
-  | step hReach hStep ih =>
-      exact Reachable'.step ih hStep
 
 /-- Finite reachability is transitive. -/
 theorem reachable_trans
     {source middle target : GameState}
     (hLeft : Reachable source middle)
     (hRight : Reachable middle target) :
-    Reachable source target :=
-  reachable_of_reachable'
-    (reachable'_trans (reachable'_of_reachable hLeft) (reachable'_of_reachable hRight))
+    Reachable source target := by
+  rcases hRight with ⟨path⟩
+  induction path with
+  | refl =>
+      exact hLeft
+  | cons path step ih =>
+      exact reachable_step ih step
 
 end GeneralReachability
 
@@ -352,8 +307,9 @@ def ColorCanAlwaysMove (source : GameState) (color : Color) : Prop :=
 
 /-- Both colors can always ply from `source`. -/
 def BothColorsCanAlwaysMove (source : GameState) : Prop :=
-  ColorCanAlwaysMove source .white ∧
-    ColorCanAlwaysMove source .black
+  ∀ target : GameState,
+    Reachable source target →
+    target.hasLegalPly = true
 
 /--
 `color` cannot checkmate from `source` if no reachable future position with the
@@ -367,52 +323,67 @@ def ColorCannotCheckmate (source : GameState) (color : Color) : Prop :=
 
 /-- Neither color can checkmate from `source`. -/
 def NeitherColorCanCheckmate (source : GameState) : Prop :=
-  ColorCannotCheckmate source .white ∧
-    ColorCannotCheckmate source .black
+  ∀ target : GameState,
+    Reachable source target →
+    target.isCheckmate = false
 
 /-- Extract White's always-ply property from the two-color version. -/
 theorem white_canAlwaysMove_of_bothColorsCanAlwaysMove
     {source : GameState}
     (h : BothColorsCanAlwaysMove source) :
-    ColorCanAlwaysMove source .white :=
-  h.left
+    ColorCanAlwaysMove source .white := by
+  intro target hReach hTurn
+  exact h target hReach
 
 /-- Extract Black's always-ply property from the two-color version. -/
 theorem black_canAlwaysMove_of_bothColorsCanAlwaysMove
     {source : GameState}
     (h : BothColorsCanAlwaysMove source) :
-    ColorCanAlwaysMove source .black :=
-  h.right
+    ColorCanAlwaysMove source .black := by
+    intro target hReach hTurn
+    exact h target hReach
 
 /-- Build the two-color always-ply property from the two color-specific facts. -/
 theorem bothColorsCanAlwaysMove_intro
     {source : GameState}
     (hWhite : ColorCanAlwaysMove source .white)
     (hBlack : ColorCanAlwaysMove source .black) :
-    BothColorsCanAlwaysMove source :=
-  ⟨hWhite, hBlack⟩
+    BothColorsCanAlwaysMove source := by
+  intro target hReach
+  cases hTurn : target.turn with
+  | white =>
+      exact hWhite target hReach hTurn
+  | black =>
+      exact hBlack target hReach hTurn
 
 /-- Extract White's cannot-checkmate property from the two-color version. -/
 theorem white_cannotCheckmate_of_neitherColorCanCheckmate
     {source : GameState}
     (h : NeitherColorCanCheckmate source) :
-    ColorCannotCheckmate source .white :=
-  h.left
+    ColorCannotCheckmate source .white := by
+  intro target hReach hTurn
+  exact h target hReach
 
 /-- Extract Black's cannot-checkmate property from the two-color version. -/
 theorem black_cannotCheckmate_of_neitherColorCanCheckmate
     {source : GameState}
     (h : NeitherColorCanCheckmate source) :
-    ColorCannotCheckmate source .black :=
-  h.right
+    ColorCannotCheckmate source .black := by
+  intro target hReach hTurn
+  exact h target hReach
 
 /-- Build the two-color cannot-checkmate property from the two color-specific facts. -/
 theorem neitherColorCanCheckmate_intro
     {source : GameState}
     (hWhite : ColorCannotCheckmate source .white)
     (hBlack : ColorCannotCheckmate source .black) :
-    NeitherColorCanCheckmate source :=
-  ⟨hWhite, hBlack⟩
+    NeitherColorCanCheckmate source := by
+  intro target hReach
+  cases hTurn : target.turn with
+  | white =>
+      simpa only [Color.other_black] using hBlack target hReach hTurn
+  | black =>
+      simpa only [Color.other_white] using hWhite target hReach hTurn
 
 /--
 If `color` can always ply, then the opponent can never checkmate `color` from
@@ -437,9 +408,9 @@ theorem neitherColorCanCheckmate_of_bothColorsCanAlwaysMove
     {source : GameState}
     (h : BothColorsCanAlwaysMove source) :
     NeitherColorCanCheckmate source := by
-  constructor
-  · exact colorCannotCheckmate_other_of_colorCanAlwaysMove h.right
-  · exact colorCannotCheckmate_other_of_colorCanAlwaysMove h.left
+  intro target hReach
+  specialize h target hReach
+  exact GameState.isCheckmate_eq_false_of_hasLegalPly_eq_true h
 
 end ContinuationAndMate
 
@@ -448,148 +419,73 @@ section MateInPly
 mutual
 
 /--
-The side to play has a forced mate in `n` plies.
+Data for a mating line from `game`.
 
-At positive depth, this means there is a legal one-step continuation after
-which the opponent is forced to get mated in the remaining number of plies.
-There is no mate in zero plies for the side to play: zero plies means no ply is
-available to deliver mate.
+The side to play must provide a best legal ply, and the resulting state must
+carry data showing that the opponent gets mated.
 -/
-def HasMateInPly : Nat → GameState → Prop
-  | 0, _game =>
-      False
-  | n + 1, game =>
-      ∃ next : GameState,
-        OneStepReachable game next ∧
-          GetsMatedInPly n next
+inductive MateSequence : GameState → Type where
+  /-- A mating sequence consists of one legal ply followed by a get-mated sequence. -/
+  | nextPly {game : GameState}
+      (next : GameState)
+      (step : OneStep game next)
+      (rest : GetsMatedSequence next) :
+      MateSequence game
 
 /--
-The side to play is forced to get mated in `n` plies.
+Data that the side to play at `game` gets mated.
 
-At depth zero, this is exactly checkmate in the current state. At positive
-depth, the side to play must have at least one legal ply, and every legal
-one-step continuation must give the opponent a forced mate in the remaining
-number of plies. The legal-ply condition prevents stalemate from satisfying the
-universal statement vacuously.
+Either the current state is already checkmate, or we provide a reply function
+for every legal one-step continuation. The legal-ply condition prevents
+stalemate from satisfying the reply branch vacuously.
 -/
-def GetsMatedInPly : Nat → GameState → Prop
-  | 0, game =>
-      game.isCheckmate = true
-  | n + 1, game =>
-      game.hasLegalPly = true ∧
-        ∀ next : GameState,
-          OneStepReachable game next →
-            HasMateInPly n next
+inductive GetsMatedSequence : GameState → Type where
+  /-- If the current state is checkmate, the side to play is already mated. -/
+  | checkmateNow {game : GameState}
+      (hCheckmate : game.isCheckmate = true) :
+      GetsMatedSequence game
+  /--
+  Every legal continuation receives a mating sequence for the opponent.
+  -/
+  | allReplies {game : GameState}
+      (hLegal : game.hasLegalPly = true)
+      (reply : ∀ next : GameState, OneStep game next → MateSequence next) :
+      GetsMatedSequence game
 
 end
 
-/-- No side has mate in zero plies. -/
-@[simp] theorem hasMateInPly_zero_iff
-    (game : GameState) :
-    HasMateInPly 0 game ↔ False :=
-  Iff.rfl
+/-- A mating sequence always exposes a legal first ply. -/
+theorem exists_oneStep_of_mateSequence
+    {game : GameState}
+    (sequence : MateSequence game) :
+    ∃ next : GameState, Nonempty (OneStep game next) := by
+  cases sequence with
+  | nextPly next step _ =>
+      exact ⟨next, ⟨step⟩⟩
 
-/-- A side has mate in `n + 1` plies exactly when it has a mating continuation. -/
-@[simp] theorem hasMateInPly_succ_iff
-    (n : Nat) (game : GameState) :
-    HasMateInPly (n + 1) game ↔
-      ∃ next : GameState,
-        OneStepReachable game next ∧
-          GetsMatedInPly n next :=
-  Iff.rfl
-
-/-- Getting mated in zero plies is exactly being checkmated now. -/
-@[simp] theorem getsMatedInPly_zero_iff
-    (game : GameState) :
-    GetsMatedInPly 0 game ↔ game.isCheckmate = true :=
-  Iff.rfl
-
-/--
-At positive depth, getting mated means every legal continuation allows the
-opponent to force mate in the remaining plies.
--/
-@[simp] theorem getsMatedInPly_succ_iff
-    (n : Nat) (game : GameState) :
-    GetsMatedInPly (n + 1) game ↔
-      game.hasLegalPly = true ∧
-        ∀ next : GameState,
-          OneStepReachable game next →
-            HasMateInPly n next :=
-  Iff.rfl
-
-/-- A side with mate in positive plies has some legal next state. -/
-theorem exists_oneStepReachable_of_hasMateInPly_succ
-    {n : Nat} {game : GameState}
-    (h : HasMateInPly (n + 1) game) :
-    ∃ next : GameState, OneStepReachable game next := by
-  rcases (hasMateInPly_succ_iff n game).mp h with ⟨next, hStep, _hMate⟩
-  exact ⟨next, hStep⟩
-
-/-- A side with mate in positive plies has at least one legal ply. -/
-theorem hasLegalPly_of_hasMateInPly_succ
-    {n : Nat} {game : GameState}
-    (h : HasMateInPly (n + 1) game) :
+/-- A game with a mating sequence has at least one legal ply. -/
+theorem hasLegalPly_of_mateSequence
+    {game : GameState}
+    (sequence : MateSequence game) :
     game.hasLegalPly := by
-  rcases exists_oneStepReachable_of_hasMateInPly_succ h with ⟨next, hStep⟩
-  exact hasLegalPly_of_oneStepReachable hStep
+  rcases exists_oneStep_of_mateSequence sequence with ⟨next, hStep⟩
+  rcases hStep with ⟨step⟩
+  exact hasLegalPly_of_oneStep step
 
-/-- A side forced to get mated in positive plies has at least one legal ply. -/
-theorem hasLegalPly_of_getsMatedInPly_succ
-    {n : Nat} {game : GameState}
-    (h : GetsMatedInPly (n + 1) game) :
-    game.hasLegalPly :=
-  by
-    have hLegal : game.hasLegalPly = true :=
-      ((getsMatedInPly_succ_iff n game).mp h).left
-    simpa only [Bool.coe_iff_coe] using hLegal
+/-- A checked-mate state gives get-mated sequence data immediately. -/
+def getsMatedSequence_of_checkmate
+    {game : GameState}
+    (hCheckmate : game.isCheckmate = true) :
+    GetsMatedSequence game :=
+  GetsMatedSequence.checkmateNow hCheckmate
 
-/-- Immediate mate is the existence of a legal ply to a checkmated state. -/
-theorem hasMateInPly_one_iff
-    (game : GameState) :
-    HasMateInPly 1 game ↔
-      ∃ next : GameState,
-        OneStepReachable game next ∧
-          next.isCheckmate = true := by
-  exact hasMateInPly_succ_iff 0 game
-
-/--
-No side is forced to get mated in exactly one ply under the color-blind
-definition: the side to play would need a legal continuation, but every such
-continuation would have to give the opponent mate in zero plies.
--/
-theorem not_getsMatedInPly_one
-    (game : GameState) :
-    ¬ GetsMatedInPly 1 game := by
-  intro h
-  have hUnfold := (getsMatedInPly_succ_iff 0 game).mp h
-  have hLegal : game.hasLegalPly := by
-    simpa only [Bool.coe_iff_coe] using hUnfold.left
-  rcases exists_oneStepReachable_of_hasLegalPly game hLegal with ⟨next, hStep⟩
-  have hMateZero : HasMateInPly 0 next :=
-    hUnfold.right next hStep
-  exact hMateZero
-
-/-- Build a positive-depth mate from a mating continuation. -/
-theorem hasMateInPly_succ_intro
-    {n : Nat} {game next : GameState}
-    (hStep : OneStepReachable game next)
-    (hMate : GetsMatedInPly n next) :
-    HasMateInPly (n + 1) game :=
-  (hasMateInPly_succ_iff n game).mpr ⟨next, hStep, hMate⟩
-
-/--
-Build a positive-depth forced-mated state from legal-ply existence and a proof
-that every legal continuation gives the opponent a mate.
--/
-theorem getsMatedInPly_succ_intro
-    {n : Nat} {game : GameState}
-    (hLegal : game.hasLegalPly = true)
-    (hAll :
-      ∀ next : GameState,
-        OneStepReachable game next →
-          HasMateInPly n next) :
-    GetsMatedInPly (n + 1) game :=
-  (getsMatedInPly_succ_iff n game).mpr ⟨hLegal, hAll⟩
+/-- A legal ply into get-mated data gives mating sequence data. -/
+def mateSequence_of_oneStep
+    {game next : GameState}
+    (step : OneStep game next)
+    (rest : GetsMatedSequence next) :
+    MateSequence game :=
+  MateSequence.nextPly next step rest
 
 end MateInPly
 
@@ -630,7 +526,7 @@ theorem reachableFromInitial_iff_reachable_initial
 theorem reachableFromInitial_step
     {source target : GameState}
     (hReach : ReachableFromInitial source)
-    (hStep : OneStepReachable source target) :
+    (hStep : OneStep source target) :
     ReachableFromInitial target :=
   reachable_step hReach hStep
 
@@ -640,7 +536,7 @@ theorem reachableFromInitial_of_applyLegalPly_ok
     (hReach : ReachableFromInitial source)
     (hPly : applyLegalPly source ply = Except.ok target) :
     ReachableFromInitial target :=
-  reachableFromInitial_step hReach (oneStepReachable_of_applyLegalPly_ok hPly)
+  reachableFromInitial_step hReach (oneStep_of_applyLegalPly_ok hPly)
 
 end ReachableFromInitial
 

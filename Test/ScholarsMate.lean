@@ -140,13 +140,12 @@ theorem scholarsMate_final_isCheckmate :
     scholarsMateFinal.isCheckmate = true := by
   native_decide
 
-/-- The penultimate Scholar's Mate state has mate in one ply. -/
-theorem scholarsMate_penultimate_hasMateInPly_one :
-    Reachability.HasMateInPly 1 scholarsMatePenultimate := by
-  exact (Reachability.hasMateInPly_one_iff scholarsMatePenultimate).mpr
-    ⟨scholarsMateFinal,
-      ⟨h5f7, scholarsMate_apply_h5f7_ok⟩,
-      scholarsMate_final_isCheckmate⟩
+/-- The penultimate Scholar's Mate state has concrete mating-sequence data. -/
+def scholarsMate_penultimate_mateSequence :
+    Reachability.MateSequence scholarsMatePenultimate :=
+  Reachability.mateSequence_of_oneStep
+    (Reachability.oneStep_of_applyLegalPly_ok scholarsMate_apply_h5f7_ok)
+    (Reachability.getsMatedSequence_of_checkmate scholarsMate_final_isCheckmate)
 
 /-- The final result of the Scholar's Mate test line. -/
 def scholarsMateResult? : Except GameError (Option GameResult) :=

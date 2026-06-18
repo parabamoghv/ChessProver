@@ -49,6 +49,8 @@ inductive LegalPlyError where
   | invalidEnPassantTarget
   /-- A castling king starts on, crosses, or lands on a square attacked now. -/
   | kingPassesThroughCheck
+  /-- A legal ply may never capture either king. -/
+  | cannotCaptureKing
   /-- After the ply is applied, at least one moving-side king is attacked. -/
   | kingLeftInCheck
   deriving Repr, DecidableEq
@@ -259,6 +261,28 @@ def validateCastlingKingPath (game : GameState) (pseudo : PseudoLegalPly) :
   else
     throw .kingPassesThroughCheck
 
+/-- Whether a square currently contains a king. -/
+def squareHasKing (board : Board) (square : Square) : Bool :=
+  match board.get square with
+  | some { kind := .king, .. } => true
+  | _ => false
+
+/-- Whether the pseudo-legal ply would overwrite or remove a king. -/
+def capturesKing (game : GameState) (pseudo : PseudoLegalPly) : Bool :=
+  squareHasKing game.board pseudo.ply.dst ||
+    match pseudo.effect with
+    | .enPassant capturedPawn => squareHasKing game.board capturedPawn
+    | .castle _ rookDst => squareHasKing game.board rookDst
+    | _ => false
+
+/-- Validate that a legal ply does not capture a king. -/
+def validateDoesNotCaptureKing (game : GameState) (pseudo : PseudoLegalPly) :
+    Except LegalPlyError Unit :=
+  if capturesKing game pseudo then
+    throw .cannotCaptureKing
+  else
+    pure ()
+
 end Legal
 
 /-- Validate a legal ply in the current game state. -/
@@ -280,11 +304,14 @@ def validateLegalPly
                   match Legal.validateCastlingKingPath game pseudo with
                   | Except.error error => Except.error error
                   | Except.ok _ =>
-                      let next := Legal.nextState game pseudo
-                      if next.board.hasKingInCheck game.turn then
-                        Except.error .kingLeftInCheck
-                      else
-                        Except.ok { pseudoLegal := pseudo, next }
+                      match Legal.validateDoesNotCaptureKing game pseudo with
+                      | Except.error error => Except.error error
+                      | Except.ok _ =>
+                          let next := Legal.nextState game pseudo
+                          if next.board.hasKingInCheck game.turn then
+                            Except.error .kingLeftInCheck
+                          else
+                            Except.ok { pseudoLegal := pseudo, next }
 
 /-- Apply a legal ply and return the next game state. -/
 def applyLegalPly (game : GameState) (ply : Ply) :

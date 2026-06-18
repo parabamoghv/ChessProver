@@ -81,7 +81,7 @@ def queenAttacksSquare (board : Board) (src dst : Square) : Bool :=
 
 /-- Whether a king attacks `dst` from `src` by ordinary king movement. -/
 def kingAttacksSquare (src dst : Square) : Bool :=
-  Square.adjacent src dst
+  Square.adjacent src dst && src ≠ dst
 
 /-- The classical rook source for a king ply that looks like castling. -/
 def classicalCastleRookSrc? (ply : Ply) : Option Square :=
@@ -199,7 +199,13 @@ theorem queenAttacksSquare_symm (board : Board) (src dst : Square) :
 /-- King attacks are symmetric. -/
 theorem kingAttacksSquare_symm (src dst : Square) :
     kingAttacksSquare src dst = kingAttacksSquare dst src := by
-  simp [kingAttacksSquare, Square.adjacent_comm]
+  by_cases h : src = dst
+  · subst h
+    rfl
+  · have hSymm : dst ≠ src := fun hDstSrc => h hDstSrc.symm
+    have hLeft : decide (src ≠ dst) = true := decide_eq_true h
+    have hRight : decide (dst ≠ src) = true := decide_eq_true hSymm
+    simp only [kingAttacksSquare, Square.adjacent_comm, hLeft, hRight, Bool.and_true]
 
 /-- Dispatching attack detection for pawns uses pawn attacks. -/
 @[simp] theorem pieceAttacksSquare_pawn

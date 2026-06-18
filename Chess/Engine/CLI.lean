@@ -290,6 +290,7 @@ def renderLegalPlyError : LegalPlyError → String
   | .invalidCastlingRight => "That castling right is no longer available."
   | .invalidEnPassantTarget => "That en-passant capture is not currently available."
   | .kingPassesThroughCheck => "Castling through check is not legal."
+  | .cannotCaptureKing => "A legal ply cannot capture a king."
   | .kingLeftInCheck => "That ply leaves the moving side in check."
 
 /-- Render a play/history-layer error for users. -/

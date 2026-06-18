@@ -1,15 +1,15 @@
-# Lean Chess Roadmap
+# ChessProver Roadmap
 
-This roadmap describes the restart plan for the Lean chess project. The goal is
-to build a working chess simulator whose engine is clean enough to verify and
-whose theory can grow naturally from the implementation.
+This roadmap records the architecture, completed milestones, and next proof
+goals for ChessProver. The project is a working chess simulator whose executable
+engine is also the foundation for formal chess theory.
 
 The project has four main phases:
 
-- [ ] engine core;
-- [ ] engine API and basic proofs;
+- [x] engine core;
+- [ ] engine API and basic proofs (in progress);
 - [x] CLI parser and playable command-line interface;
-- [ ] deeper theory, including mate-in-n and endgame theory.
+- [ ] deeper theory, including mating sequences and endgame theory (in progress).
 
 This document focuses first on the engine.
 
@@ -30,28 +30,31 @@ Chess/
     GameState.lean
     Legal.lean
     Game.lean
-    Cli.lean
+    CLI.lean
 
   Theory/
     Reachability.lean
 
     Engine/
-      Execution.lean
-      PseudoLegal.lean
+      Geometry.lean
       Legal.lean
       Game.lean
 
-    Endgames/
-      KingKing.lean
-      Queen.lean
-      Rook.lean
-      Pawn.lean
+    Pieces/
+      King.lean
 
-    Mate.lean
+    Endgames/
+      README.md
+      KingVsKing.lean
 
 Test/
   ScholarsMate.lean
   FoolsMate.lean
+  EnPassant.lean
+  CLI.lean
+
+scripts/
+  test_cli_timed.py
 ```
 
 ## File Flow
@@ -59,17 +62,9 @@ Test/
 The intended dependency flow is:
 
 ```text
-Geometry
-  → Piece
-  → Board
-  → Ply
-  → Execution
-  → Movement
-  → PseudoLegal
-  → GameState
-  → Legal
-  → Game
-  → Cli
+Geometry -> Piece -> Board -> Ply -> Execution -> Movement -> PseudoLegal
+                   Board + Piece -> GameState
+                   PseudoLegal + GameState -> Legal -> Game -> CLI
 ```
 
 Conceptually:
@@ -85,7 +80,7 @@ Conceptually:
   king safety, legal ply enumeration, checkmate, and stalemate;
 - `Game.lean` defines played games, history, repetition, fifty-move status,
   terminal results, and `Game.playPly`;
-- `Cli.lean` parses and renders, but does not define chess rules.
+- `CLI.lean` parses and renders, but does not define chess rules.
 
 Important split:
 
@@ -532,6 +527,8 @@ Legal-ply checks:
   en-passant target;
 - [x] while castling, the king must not start on, cross, or land on an attacked
   square;
+- [x] no legal ply may capture or overwrite a king, including secondary
+  en-passant and castling effect squares;
 - [x] after applying the ply, the playing side's king must not be under attack.
 
 So the intended layering is:
@@ -542,16 +539,16 @@ ply execution
   → legal ply validation
 ```
 
-More precisely:
+More precisely, `validateLegalPly` uses nested `match` blocks to apply these
+checks in order:
 
-```lean
-validateLegalPly game ply := do
-  let pseudo ← validatePseudoLegalPly game.board ply
-  checkTurn game.turn pseudo.piece
-  checkCastlingRights game pseudo
-  checkEnPassantTarget game pseudo
-  checkKingSafety game pseudo
-```
+1. pseudo-legal validation;
+2. turn validation;
+3. castling-right validation;
+4. en-passant-target validation;
+5. castling king-path safety;
+6. no-king-capture validation;
+7. moving-side king safety on the resulting state.
 
 Suggested legal API names:
 
@@ -631,6 +628,7 @@ Initial proof targets:
 - [x] successful pseudo-legal ply has a source piece;
 - [x] successful legal ply has a pseudo-legal certificate;
 - [x] successful legal ply has the correct turn color;
+- [x] successful legal ply cannot capture a king;
 - [x] successful legal ply does not leave the playing side's king in check;
 - [x] successful legal ply passes castling/en-passant helper validators;
 - [x] successful `applyLegalPly` corresponds to successful `validateLegalPly`;
@@ -639,6 +637,8 @@ Initial proof targets:
 - [x] one-step reachability is legal ply application;
 - [x] `hasLegalPly` iff there is an `applyLegalPly` successor;
 - [x] one-step reachability implies the player who just played is not in check.
+- [x] one-step reachability changes both the turn and the board;
+- [x] a pseudo-legal king ply has only an ordinary or castling effect.
 
 These theorems should be developed alongside the engine, not after the engine
 is already large.
@@ -698,70 +698,83 @@ Once the engine API is stable, develop higher-level theory.
 
 ### Reachability Theory
 
-The first reachability layer is `OneStepReachable source target`, meaning that
-`target` is obtained from `source` by applying one legal ply.
+Reachability is witness-carrying before it is propositionally wrapped:
+
+```lean
+structure OneStep (source target : GameState) where
+  witnessPly : Ply
+  certificate : applyLegalPly source witnessPly = Except.ok target
+
+inductive ReachablePath : GameState → GameState → Type
+
+def Reachable (source target : GameState) : Prop :=
+  Nonempty (ReachablePath source target)
+```
 
 Current reachability facts:
 
-- [x] one-step reachability is equivalent to an `applyLegalPly` witness;
-- [x] one-step reachability is equivalent to a successful legal validator
-  certificate;
-- [x] a state has a legal ply iff it has some one-step reachable successor;
-- [x] after a one-step reachable ply, the player who just played is not in
-  check;
-- [x] `ReachableIn n source target` tracks exact legal-ply length;
-- [x] `Reachable source target` means `target` is reachable in some number of
-  steps;
-- [x] `Reachable'` is the constructor-style reflexive-transitive closure of
-  one-step reachability;
-- [x] `Reachable` and `Reachable'` are equivalent;
-- [x] finite reachability is reflexive;
-- [x] one-step reachability gives finite reachability;
-- [x] finite reachability is transitive;
-- [x] reachability from the actual initial position is defined as reachability
-  from `GameState.initial`;
-- [x] `ColorCanAlwaysMove` and `BothColorsCanAlwaysMove` formalize reachable
-  futures where a side, or both sides, always have a legal ply;
-- [x] `ColorCannotCheckmate` and `NeitherColorCanCheckmate` formalize reachable
-  futures where a side, or both sides, can never deliver checkmate;
-- [x] if a color can always ply, then the opponent cannot checkmate that color;
-- [x] color-blind `HasMateInPly` and `GetsMatedInPly` are defined by mutual
-  recursion over one-step reachability;
-- [x] basic mate-in-ply API covers zero/successor unfolding, immediate mate,
-  legal-ply existence, and the impossibility of `GetsMatedInPly 1`.
+- [x] `OneStep` is equivalent to an applicable legal ply and to a successful
+  legal validator certificate with the requested next state;
+- [x] a state has a legal ply iff it has some `OneStep` successor;
+- [x] `OneStep game game` is impossible and every one-step transition changes
+  the board;
+- [x] after a one-step transition, the player who just played is not in check;
+- [x] `ReachablePath.length` counts the legal plies in a witness path;
+- [x] `Reachable` is reflexive and transitive, and contains every `OneStep`;
+- [x] `ReachableFromInitial` specializes reachability to `GameState.initial`;
+- [x] initially reachable positions remain initially reachable after a legal
+  one-step continuation;
+- [x] `ColorCanAlwaysMove` and `BothColorsCanAlwaysMove` describe reachable
+  futures where one or both colors always have a legal ply;
+- [x] `ColorCannotCheckmate` and `NeitherColorCanCheckmate` describe reachable
+  futures where one or both colors cannot deliver checkmate;
+- [x] if a color can always move, the opponent cannot checkmate that color.
 
 Next reachability layers:
 
-- [ ] finite reachability by an explicit list of legal plies;
 - [ ] played-game reachability using `Game.playPly`;
+- [ ] convenient extraction of the explicit ply list from `ReachablePath`;
+- [ ] preservation of reusable board and piece invariants along
+  `ReachablePath`;
 - [ ] connections between reachable positions, material predicates, and
   endgame theory.
 
 ### Mate Detection
 
-Define checkmate and stalemate predicates in terms of attack and legal plies.
-Then prove they agree with executable status detection.
+Checkmate and stalemate are implemented in terms of the current-side check
+predicate and the early-exit legal-ply search. `Chess/Theory/Engine/Legal.lean`
+contains the basic decomposition and mutual-exclusion theorems. Future work can
+add higher-level characterizations through `OneStep` and executable mate search.
 
-### Mate in N
+### Mating Sequences and Mate in N
 
-The first color-blind forced mate predicates now live in
-`Chess/Theory/Reachability.lean`:
+The first color-blind forced-mate data lives in
+`Chess/Theory/Reachability.lean` as mutually inductive types:
 
-- `HasMateInPly 0 game` is false;
-- `HasMateInPly (n + 1) game` means the side to play has a legal one-step
-  continuation to a state where the opponent `GetsMatedInPly n`;
-- `GetsMatedInPly 0 game` means `game.isCheckmate = true`;
-- `GetsMatedInPly (n + 1) game` means the side to play has a legal ply and
-  every legal one-step continuation gives the opponent `HasMateInPly n`.
+- `MateSequence game` provides a chosen legal `OneStep` and a
+  `GetsMatedSequence` for the resulting state;
+- `GetsMatedSequence game` is either checkmate now, or proof that the side has
+  a legal ply together with a `MateSequence` for every one-step reply.
 
-The predicate is theorem-facing first. Executable mate search can be added
-later as a separate layer and proved sound against these definitions.
+This representation records the strategy tree rather than only asserting that
+one exists. Current API extracts a first legal step and constructs sequences
+from immediate checkmate or from a legal step into get-mated data.
+
+Next mate work:
+
+- [ ] define a depth/height measure for finite mating sequence data;
+- [ ] derive `HasMateInPly n` and `GetsMatedInPly n` propositions from bounded
+  sequence depth, if indexed statements are useful to theorem clients;
+- [ ] prove executable mate search sound and complete against the theorem-facing
+  definitions;
+- [ ] restore a computed Scholar's Mate penultimate-position example after the
+  bounded interface is fixed.
 
 ### Endgame Theory
 
 Initial endgame families:
 
-- [ ] king vs king;
+- [ ] king vs king (active development);
 - [ ] king and queen vs king;
 - [ ] king and rook vs king;
 - [ ] pawn endgames.
@@ -769,15 +782,35 @@ Initial endgame families:
 The long-term goal is to connect material predicates, legal reachability, and
 mate/draw outcomes.
 
-## Suggestion: Keep `Engine.md` Separate?
+Current King-vs-King milestones:
 
-For now, keep only `Roadmap.md`.
+- [x] `KingVsKingEndgame`: material-only class saying every square is empty or
+  contains one of the two relevant kings;
+- [x] `KingPairData`: located, unique, geometrically separated turn and opponent
+  kings;
+- [x] `KingVsKingPositionData`: `KingPairData` plus the absence of all other
+  pieces;
+- [x] vertical and horizontal safe-step geometry for separated kings;
+- [x] every `KingVsKingPositionData` state has a validated legal king ply and
+  therefore `hasLegalPly = true`;
+- [x] the initial game state has `KingPairData`;
+- [x] after a `OneStep`, computed turn/opponent king squares contain the
+  correctly colored kings in the next state;
+- [ ] prove uniqueness and separation for those computed squares, yielding
+  `KingPairData next` from `KingPairData game` and `OneStep game next`;
+- [ ] lift one-step preservation along `ReachablePath`;
+- [ ] combine reachable `KingPairData` with `KingVsKingEndgame` to construct
+  `KingVsKingPositionData`;
+- [ ] conclude that every reachable King-vs-King state can continue and hence
+  neither side can checkmate.
 
-Once the engine design starts becoming too detailed, split it into:
+## Documentation Split
 
-- `Roadmap.md`: high-level project phases and milestones;
-- `Engine.md`: exact engine data structures, APIs, and invariants;
-- `Theory.md`: theorem roadmap and proof organization.
+- `README.md` is the public project overview and quick start;
+- `Roadmap.md` records detailed architecture, decisions, and milestones;
+- `BoardRefactor.md` records the function-board to vector-board migration;
+- `Chess/Theory/AGENT.md` records the engine/theory dependency boundary;
+- `Chess/Theory/Endgames/README.md` records the current endgame proof strategy.
 
-Starting with one document is better while the design is still moving. Split
-only when the file becomes hard to navigate.
+If this roadmap becomes harder to navigate, split stable engine architecture
+into `Engine.md` and long-term theorem plans into `Theory.md`.

@@ -1,41 +1,70 @@
-# Lean Chess
+# ChessProver
 
-This repository contains a Lean 4 chess simulator built around a proof-friendly
-engine design.
+ChessProver is a two-player command-line chess simulator written in Lean 4.
+The same definitions that execute a game are intended to support formal proofs
+about legal play, reachability, mate, and endgames. This is a chess rules engine,
+not a chess AI.
 
-The goal is to build:
-
-- a working command-line chess player for two humans;
-- a small, proof-friendly chess engine;
-- a growing Lean theory about the engine, legal plies, mate, and endgames.
-
-The current source of truth is [Roadmap.md](Roadmap.md). It describes the engine
-architecture, ply layers, proof roadmap, CLI plan, and future theory goals.
+The project currently builds with Lean 4.30.0.
 
 ## Current Status
 
-The core engine is in place: finite board coordinates, pieces, a concrete
-sixty-four-cell vector board, raw plies, ply effects, deterministic execution,
-game-state context, pseudo-legal validation, legal validation, legal ply
-enumeration, game status, play history, threefold repetition, the fifty-move
-rule, full FEN setup, and a playable command-line loop.
+The simulator is playable and the core rules are implemented:
 
-Initially the engine used a function-valued board, `Square -> Option Piece`.
-That was proof-friendly, but repeated played positions made the command-line
-player slow, so the board is now a compact FEN-order vector.
+- a bounded `Fin 8` geometry and a FEN-order, 64-cell vector board;
+- ordinary plies, captures, promotion, castling, and en passant;
+- pseudo-legal and legal validation layers;
+- turn, castling-right, en-passant, king-safety, and no-king-capture checks;
+- check, checkmate, stalemate, threefold repetition, and the fifty-move rule;
+- full six-field FEN parsing and a command-line game loop;
+- executable Scholar's Mate, Fool's Mate, en-passant, and CLI tests;
+- witness-carrying one-step and finite reachability theory;
+- the first King-vs-King continuation and invariant-preservation results.
 
-Next goals:
+Initially, the engine used a function-valued board,
+`Square -> Option Piece`. Repeated updates made longer CLI games progressively
+slow, so the board now uses a concrete vector while preserving a square-based
+public API.
 
-1. Continue hardening the CLI boundary with more parser/render tests.
-2. Extend reachability theory from one-step reachability to finite legal play.
+## Run It
 
-## Current Development
+Build the library, executable, and tests:
 
-The engine is being built from a proof-friendly foundation. The current
-completed layers are geometry, pieces, board operations, ply intent, ply
-execution, movement predicates, game-state vocabulary, pseudo-legal validation,
-legal ply validation, game/play history, terminal results, CLI parsing/rendering,
-full exact FEN setup, and executable smoke tests.
+```powershell
+lake build
+```
+
+Start a game:
+
+```powershell
+lake exe chess
+```
+
+Enter plies in coordinate notation, for example `e2e4` or `e7e8Q`.
+Square letters and promotion suffixes may be upper- or lowercase. The parser
+accepts king and pawn suffixes as raw requests, but validation rejects them as
+illegal promotion targets.
+
+Load a position with all six FEN fields:
+
+```text
+fen rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1
+```
+
+The CLI is only a parser and renderer. Chess rules remain in the pure engine.
+
+## Engine Architecture
+
+The engine is layered so that execution, board-local chess rules, stateful
+legality, and played-game history remain distinct:
+
+```text
+Geometry -> Piece -> Board -> Ply -> Execution -> Movement -> PseudoLegal
+                     Board + Piece -> GameState
+                     PseudoLegal + GameState -> Legal -> Game -> CLI
+```
+
+### Board and plies
 
 ```lean
 abbrev BoardIndex := Fin 8
@@ -43,106 +72,122 @@ abbrev BoardIndex := Fin 8
 structure Square where
   file : BoardIndex
   rank : BoardIndex
-```
 
-Implemented engine files:
-
-- `Geometry.lean`: bounded coordinates, squares, deltas, distances, adjacency,
-  line predicates, `allSquares`, and small API lemmas;
-- `Piece.lean`: colors, piece kinds, promotion targets, and pieces;
-- `Board.lean`: FEN-order `Vector (Option Piece) 64` board representation,
-  board updates, canonical occupied-square lists, piece counting, king lookup,
-  the standard starting board, initial material-count theorems, update lemmas,
-  `Repr`, and structural `DecidableEq`;
-- `Ply.lean`: raw ply intent and interpreted `PlyEffect`;
-- `Execution.lean`: deterministic ordinary, promotion, en-passant, castling, and
-  interpreted-effect execution, with square-level API lemmas;
-- `Movement.lean`: shared board-local movement and attack-shape predicates for
-  pawns, pieces, classical castling shape, and square-control checks;
-- `GameState.lean`: castling rights, the normalized en-passant target, the current chess
-  position state, and `GameState.initial`, with `Repr` and `DecidableEq`;
-- `PseudoLegal.lean`: board-local ply validation, pseudo-legal certificates,
-  movement-shape errors, and first source-piece API lemmas, refactored through
-  `Movement.lean`;
-- `Legal.lean`: game-state-local legal validation, including turn, castling
-  rights, en-passant target matching, castling king-path safety, king safety after the
-  ply, legal certificates, `applyLegalPly`, legal ply enumeration, early-exit
-  legal-ply existence checks, check, checkmate, and stalemate;
-- `Game.lean`: played-game history, threefold repetition, fifty-move rule,
-  terminal results, and `Game.playPly`.
-
-Implemented theory files:
-
-- `Chess/Theory/Engine/Legal.lean`: facts about validator layers, successful
-  legal validation, errors, ply status, checkmate, and stalemate;
-- `Chess/Theory/Engine/Game.lean`: facts about `Game.result?` and `Game.playPly`;
-- `Chess/Theory/Reachability.lean`: one-step reachability by legal ply
-  application, counted `ReachableIn n`, existential finite reachability,
-  reachability from the initial state, legal-ply existence bridges,
-  always-continue/cannot-checkmate predicates, color-blind mate-in-ply
-  predicates, and the fact that the player who just played is not in check.
-
-Executable tests:
-
-- `Test/ScholarsMate.lean`: Scholar's Mate ends in checkmate for White;
-- `Test/FoolsMate.lean`: Fool's Mate ends in checkmate for Black.
-- `Test/CLI.lean`: ply parsing, board rendering, and full FEN setup.
-- `Test/EnPassant.lean`: normalized en-passant targets and en-passant capture.
-
-Run the interactive CLI with:
-
-```bash
-lake exe chess
-```
-
-Inside the CLI, load a full FEN position with:
-
-```text
-fen rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1
-```
-
-Run everything with:
-
-```bash
-lake build
-```
-
-The board representation is:
-
-```lean
 structure Board where
   cells : Vector (Option Piece) 64
+
+structure Ply where
+  src : Square
+  dst : Square
+  promotion : Option PieceKind := none
 ```
 
-The cells are stored in FEN order: `a8`, `b8`, ..., `h8`, then rank by rank
-down to `h1`. Public board operations remain square-based through `Board.get`
-and `Board.set`. See [BoardRefactor.md](BoardRefactor.md) for the refactor
-notes.
+Board cells are stored in FEN order: `a8`, `b8`, ..., `h8`, then rank by rank
+down to `h1`. Clients use `Board.get`, `Board.set`, `Board.remove`, and the
+execution API rather than indexing the vector directly.
 
-This README is the public-facing overview, while `Roadmap.md` remains the
-working checklist.
+`Ply` records user intent. Successful pseudo-legal validation interprets it as
+one of four board effects:
 
-Pseudo-legal validation is board-local. Legal validation uses game state for
-turn, castling rights, en-passant target matching, castling path safety, and king
-safety. The current attack/control predicates live in `Movement.lean`; a
-separate `Attack.lean` can still be added later if the attack API grows large.
+```lean
+inductive PlyEffect where
+  | ordinary
+  | promotion (kind : PieceKind)
+  | enPassant (capturedPawn : Square)
+  | castle (rookSrc rookDst : Square)
+```
 
-`PlyEffect` is intentionally board-only: it describes how to update the board,
-not how to update the whole `GameState`. State consequences such as castling
-rights, en-passant target updates, and turn switching are handled by legal/state
-update. Play-level consequences such as repetition history and halfmove clocks
-are handled by `Game.playPly`.
+Execution is total and deterministic. Validation is responsible for deciding
+whether a requested effect is meaningful and legal.
 
-## Planned Build Order
+### Validation layers
 
-- [ ] engine core;
-- [ ] basic API and proofs;
-- [ ] CLI parser and playable command-line interface;
-- [ ] deeper theory, including mate-in-n and endgames.
+```lean
+validatePseudoLegalPly :
+  Board → Ply → Except PseudoLegalPlyError PseudoLegalPly
 
-## Folder Layout
+validateLegalPly :
+  GameState → Ply → Except LegalPlyError LegalPly
+```
 
-The project separates executable engine code from larger theory files:
+Pseudo-legal validation is board-local. It checks source and destination
+occupancy, piece movement, sliding paths, pawn movement and promotion shape,
+en-passant shape, and classical castling shape.
+
+Legal validation adds stateful rules:
+
+- the source piece belongs to the side to move;
+- castling and en-passant state permits the interpreted effect;
+- castling does not start in, pass through, or end in check;
+- the ply does not capture a king;
+- the moving side is not left in check.
+
+`LegalPly` contains the pseudo-legal certificate and the fully updated next
+`GameState`. Applying a legal ply therefore returns the state already recorded
+by its certificate.
+
+### Special moves
+
+Promotion is requested through `Ply.promotion`. Validation requires promotion
+on a pawn ply to the final rank and permits only queen, rook, bishop, or knight.
+Execution moves the pawn and replaces it at the destination with the promoted
+piece kind.
+
+En passant is recognized from board shape during pseudo-legal validation. The
+legal layer additionally requires the destination to equal the current
+`GameState.enPassantTarget`. A target is stored only after a double pawn march
+when an adjacent opponent pawn can actually capture; it is cleared after the
+next ply.
+
+Castling is represented by the king's source and destination plus the rook
+source and destination in `PlyEffect.castle`. Pseudo-legal validation checks the
+classical king, rook, and clear-path shape. Legal validation checks historical
+rights and king-path safety. Execution relocates king and rook atomically.
+
+### Game state and termination
+
+`GameState` is the chess-position key:
+
+```lean
+structure GameState where
+  board : Board
+  turn : Color
+  castlingRights : CastlingRights
+  enPassantTarget : Option Square
+```
+
+`Game` adds newest-first position history and the halfmove clock. Its terminal
+results are checkmate, stalemate, threefold repetition, and the fifty-move
+rule. Pawn plies, including promotion, and captures reset the halfmove clock.
+
+## Theory Architecture
+
+Executable definitions and their small API lemmas live in `Chess/Engine`.
+Reusable implementation-facing proofs live in `Chess/Theory/Engine`.
+Higher-level theory is phrased in terms of game states, legal plies, games, and
+reachability.
+
+`Reachability.OneStep source target` carries the witness ply and a certificate
+that applying it produces `target`. `Reachability.ReachablePath` carries a
+finite chain of such steps; `Reachability.Reachable` is its propositional
+existence wrapper. The theory also contains continuation/checkmate predicates
+and mutually inductive `MateSequence` and `GetsMatedSequence` data.
+
+The King-vs-King development currently provides:
+
+- a material-only `KingVsKingEndgame` class;
+- `KingPairData`, recording the two unique, separated king squares;
+- `KingVsKingPositionData`, adding the absence of all other pieces;
+- a constructed legal king ply from every `KingVsKingPositionData` position;
+- `KingPairData` for the initial state;
+- computed next king squares for a `OneStep`, with proofs that both squares
+  contain the correctly colored kings in the resulting state.
+
+The next endgame milestone is to preserve all remaining `KingPairData` fields
+across one legal step, lift that preservation along reachable paths, and combine
+it with the material class to obtain the full King-vs-King continuation result.
+
+## Layout
 
 ```text
 Chess/
@@ -153,39 +198,35 @@ Chess/
     Ply.lean
     Execution.lean
     Movement.lean
-    PseudoLegal.lean
     GameState.lean
+    PseudoLegal.lean
     Legal.lean
     Game.lean
-    Cli.lean
+    CLI.lean
 
   Theory/
+    AGENT.md
     Reachability.lean
-
     Engine/
-      Execution.lean
-      PseudoLegal.lean
+      Geometry.lean
       Legal.lean
       Game.lean
-
+    Pieces/
+      King.lean
     Endgames/
-      KingKing.lean
-      Queen.lean
-      Rook.lean
-      Pawn.lean
-
-    Mate.lean
+      README.md
+      KingVsKing.lean
 
 Test/
   ScholarsMate.lean
   FoolsMate.lean
+  EnPassant.lean
+  CLI.lean
+
+scripts/
+  test_cli_timed.py
 ```
 
-Engine files may include small `@[simp]` lemmas that are part of the local API,
-such as board `get`/`set` facts. Larger preservation, reachability, legality,
-and endgame theorems should live under `Chess/Theory/`.
-
-## Notes
-
-This is not a chess AI. It is a chess rules engine and simulator, designed so
-that the same definitions can also support formal proofs.
+See [Roadmap.md](Roadmap.md) for detailed design decisions, completed API work,
+and future proof goals. [BoardRefactor.md](BoardRefactor.md) records the vector
+board migration.

@@ -20,3 +20,6 @@ Thumbs.db
 
 .vscode/
 .idea/
+
+# Kept locally as a separate side project.
+/blog/

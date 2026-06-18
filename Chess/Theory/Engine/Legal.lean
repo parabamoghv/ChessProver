@@ -61,6 +61,161 @@ theorem src_ne_of_classicalCastleRookDst?_eq_some
       omega
     · simp [hQueen] at h
 
+/-- A classical castling rook destination is never the king destination square. -/
+theorem dst_ne_of_classicalCastleRookDst?_eq_some
+    {ply : Ply} {rookDst : Square}
+    (h : Movement.classicalCastleRookDst? ply = some rookDst) :
+    ply.dst ≠ rookDst := by
+  unfold Movement.classicalCastleRookDst? at h
+  by_cases hKing :
+      ply.src.rank = ply.dst.rank && ply.src.fileNat = 4 && ply.dst.fileNat = 6
+  · simp only [hKing] at h
+    have hRookFile : rookDst.fileNat = 5 :=
+      Square.ofNat?_eq_some_file h
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hKing
+    rcases hKing with ⟨⟨_hRank, _hSrcFile⟩, hDstFile⟩
+    intro hSame
+    have hFile : ply.dst.fileNat = rookDst.fileNat := by
+      rw [hSame]
+    omega
+  · simp only [hKing] at h
+    by_cases hQueen :
+        ply.src.rank = ply.dst.rank && ply.src.fileNat = 4 && ply.dst.fileNat = 2
+    · simp only [hQueen, ↓reduceIte] at h
+      have hRookFile : rookDst.fileNat = 3 :=
+        Square.ofNat?_eq_some_file h
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hQueen
+      rcases hQueen with ⟨⟨_hRank, _hSrcFile⟩, hDstFile⟩
+      intro hSame
+      have hFile : ply.dst.fileNat = rookDst.fileNat := by
+        rw [hSame]
+      omega
+    · simp [hQueen] at h
+
+/--
+If the castling shape predicate succeeds and the rook source was inferred,
+that source square contains a rook of the castling color.
+-/
+theorem rookSrc_eq_of_kingCastleShape
+    {board : Board} {ply : Ply} {color : Color} {rookSrc : Square}
+    (hShape : Movement.kingCastleShape board color ply = true)
+    (hRookSrc : Movement.classicalCastleRookSrc? ply = some rookSrc) :
+    board.get rookSrc = some ({ color := color, kind := .rook } : Piece) := by
+  unfold Movement.kingCastleShape at hShape
+  rw [hRookSrc] at hShape
+  match hRookDst : Movement.classicalCastleRookDst? ply with
+  | none =>
+      simp only [hRookDst] at hShape
+      cases hShape
+  | some rookDst =>
+      simp only [hRookDst] at hShape
+      match hGet : board.get rookSrc with
+      | none =>
+          simp only [hGet] at hShape
+          cases hShape
+      | some rook =>
+          simp only [hGet, Bool.and_eq_true] at hShape
+          cases hShape with
+          | intro hPiece _hPathClear =>
+              cases hPiece with
+              | intro hColor hKindRook =>
+                  cases rook
+                  simp_all
+
+/--
+If pseudo-legal validation produces a castling effect, then the classical
+castling rook source was inferred from the ply.
+-/
+theorem classicalCastleRookSrc?_eq_some_of_validatePseudoLegalPly_ok_castle
+    {board : Board} {ply : Ply} {pseudo : PseudoLegalPly}
+    {rookSrc rookDst : Square}
+    (hPseudo : validatePseudoLegalPly board ply = Except.ok pseudo)
+    (hEffect : pseudo.effect = .castle rookSrc rookDst) :
+    Movement.classicalCastleRookSrc? ply = some rookSrc := by
+  have hPieceEffect :=
+    PseudoLegalPly.effect_eq_of_validatePseudoLegalPly_ok hPseudo
+  rw [hEffect] at hPieceEffect
+  unfold PseudoLegal.validatePiecePly at hPieceEffect
+  cases hKind : pseudo.piece.kind <;>
+    simp [hKind, PseudoLegal.validatePawnPly, PseudoLegal.validatePromotionRequest,
+      PseudoLegal.validateKnightPly, PseudoLegal.validateBishopPly,
+      PseudoLegal.validateRookPly, PseudoLegal.validateQueenPly,
+      PseudoLegal.validateKingPly, PseudoLegal.validateCastleShape] at hPieceEffect
+  all_goals
+    repeat (split at hPieceEffect <;> try simp at hPieceEffect)
+    try cases hPieceEffect
+    try assumption
+    try simp_all
+
+/--
+If pseudo-legal validation produces a castling effect, the inferred rook source
+contains a rook of the moving color.
+-/
+theorem rookSrc_eq_of_validatePseudoLegalPly_ok_castle
+    {board : Board} {ply : Ply} {pseudo : PseudoLegalPly}
+    {rookSrc rookDst : Square}
+    (hPseudo : validatePseudoLegalPly board ply = Except.ok pseudo)
+    (hEffect : pseudo.effect = .castle rookSrc rookDst) :
+    board.get rookSrc = some ({ color := pseudo.piece.color, kind := .rook } : Piece) := by
+  have hPieceEffect :=
+    PseudoLegalPly.effect_eq_of_validatePseudoLegalPly_ok hPseudo
+  rw [hEffect] at hPieceEffect
+  have hRookSrc :
+      Movement.classicalCastleRookSrc? ply = some rookSrc :=
+    classicalCastleRookSrc?_eq_some_of_validatePseudoLegalPly_ok_castle hPseudo hEffect
+  unfold PseudoLegal.validatePiecePly at hPieceEffect
+  cases hKind : pseudo.piece.kind <;>
+    simp [hKind, PseudoLegal.validatePawnPly, PseudoLegal.validatePromotionRequest,
+      PseudoLegal.validateKnightPly, PseudoLegal.validateBishopPly,
+      PseudoLegal.validateRookPly, PseudoLegal.validateQueenPly,
+      PseudoLegal.validateKingPly, PseudoLegal.validateCastleShape] at hPieceEffect
+  all_goals
+    repeat (split at hPieceEffect <;> try simp_all)
+  exact rookSrc_eq_of_kingCastleShape (by assumption) hRookSrc
+
+/--
+A pseudo-legal ply made by a king is either an ordinary king ply or a castling
+ply. In particular, king sources never produce promotion or en-passant effects.
+-/
+theorem effect_eq_ordinary_or_castle_of_validatePseudoLegalPly_ok_king
+    {board : Board} {ply : Ply} {pseudo : PseudoLegalPly}
+    (hPseudo : validatePseudoLegalPly board ply = Except.ok pseudo)
+    (hKing : pseudo.piece.kind = .king) :
+    pseudo.effect = .ordinary ∨
+      ∃ rookSrc rookDst : Square, pseudo.effect = .castle rookSrc rookDst := by
+  rcases pseudo with ⟨pseudoPly, piece, effect⟩
+  rcases piece with ⟨color, kind⟩
+  simp only at hKing
+  subst kind
+  have hPieceEffect :=
+    PseudoLegalPly.effect_eq_of_validatePseudoLegalPly_ok hPseudo
+  change PseudoLegal.validateKingPly board ply color = Except.ok effect at hPieceEffect
+  unfold PseudoLegal.validateKingPly at hPieceEffect
+  split at hPieceEffect
+  · simp at hPieceEffect
+  · split at hPieceEffect
+    · left
+      cases hPieceEffect
+      rfl
+    · split at hPieceEffect
+      · unfold PseudoLegal.validateCastleShape at hPieceEffect
+        match hRookSrc : Movement.classicalCastleRookSrc? ply with
+        | none =>
+            simp [hRookSrc] at hPieceEffect
+        | some rookSrc =>
+            simp [hRookSrc] at hPieceEffect
+            match hRookDst : Movement.classicalCastleRookDst? ply with
+            | none =>
+                simp [hRookDst] at hPieceEffect
+            | some rookDst =>
+                simp [hRookDst] at hPieceEffect
+                split at hPieceEffect
+                · right
+                  cases hPieceEffect
+                  exact ⟨rookSrc, rookDst, rfl⟩
+                · simp at hPieceEffect
+      · simp at hPieceEffect
+
 end CastlingShape
 
 section CastlingRight
@@ -304,12 +459,17 @@ theorem pseudoLegal_ok_of_validateLegalPly_ok
                       simp [hPath] at h
                   | Except.ok _ =>
                       simp [hPath] at h
-                      match hCheck : (Legal.nextState game pseudo).board.hasKingInCheck game.turn with
-                      | true =>
-                          simp [hCheck] at h
-                      | false =>
-                          simp [hCheck] at h
-                          rw [← h]
+                      match hNoKing : Legal.validateDoesNotCaptureKing game pseudo with
+                      | Except.error error =>
+                          simp [hNoKing] at h
+                      | Except.ok _ =>
+                          simp [hNoKing] at h
+                          match hCheck : (Legal.nextState game pseudo).board.hasKingInCheck game.turn with
+                          | true =>
+                              simp [hCheck] at h
+                          | false =>
+                              simp [hCheck] at h
+                              rw [← h]
 
 /-- If legal validation succeeds, the source square contains the recorded piece. -/
 theorem source_has_piece_of_validateLegalPly_ok
@@ -397,13 +557,18 @@ theorem turn_eq_of_validateLegalPly_ok
                       simp [hPath] at h
                   | Except.ok _ =>
                       simp [hPath] at h
-                      match hCheck : (Legal.nextState game pseudo).board.hasKingInCheck game.turn with
-                      | true =>
-                          simp [hCheck] at h
-                      | false =>
-                          simp [hCheck] at h
-                          rw [← h]
-                          exact hColor
+                      match hNoKing : Legal.validateDoesNotCaptureKing game pseudo with
+                      | Except.error error =>
+                          simp [hNoKing] at h
+                      | Except.ok _ =>
+                          simp [hNoKing] at h
+                          match hCheck : (Legal.nextState game pseudo).board.hasKingInCheck game.turn with
+                          | true =>
+                              simp [hCheck] at h
+                          | false =>
+                              simp [hCheck] at h
+                              rw [← h]
+                              exact hColor
 
 /-- If legal validation succeeds, the next state switches the side to move. -/
 theorem next_turn_eq_other_of_validateLegalPly_ok
@@ -436,13 +601,18 @@ theorem next_turn_eq_other_of_validateLegalPly_ok
                       simp [hPath] at h
                   | Except.ok _ =>
                       simp [hPath] at h
-                      match hCheck : (Legal.nextState game pseudo).board.hasKingInCheck game.turn with
-                      | true =>
-                          simp [hCheck] at h
-                      | false =>
-                          simp [hCheck] at h
-                          rw [← h]
-                          rfl
+                      match hNoKing : Legal.validateDoesNotCaptureKing game pseudo with
+                      | Except.error error =>
+                          simp [hNoKing] at h
+                      | Except.ok _ =>
+                          simp [hNoKing] at h
+                          match hCheck : (Legal.nextState game pseudo).board.hasKingInCheck game.turn with
+                          | true =>
+                              simp [hCheck] at h
+                          | false =>
+                              simp [hCheck] at h
+                              rw [← h]
+                              rfl
 
 /-- If legal validation succeeds, the certificate stores `Legal.nextState`. -/
 theorem next_eq_nextState_of_validateLegalPly_ok
@@ -475,12 +645,17 @@ theorem next_eq_nextState_of_validateLegalPly_ok
                       simp [hPath] at h
                   | Except.ok _ =>
                       simp [hPath] at h
-                      match hCheck : (Legal.nextState game pseudo).board.hasKingInCheck game.turn with
-                      | true =>
-                          simp [hCheck] at h
-                      | false =>
-                          simp [hCheck] at h
-                          rw [← h]
+                      match hNoKing : Legal.validateDoesNotCaptureKing game pseudo with
+                      | Except.error error =>
+                          simp [hNoKing] at h
+                      | Except.ok _ =>
+                          simp [hNoKing] at h
+                          match hCheck : (Legal.nextState game pseudo).board.hasKingInCheck game.turn with
+                          | true =>
+                              simp [hCheck] at h
+                          | false =>
+                              simp [hCheck] at h
+                              rw [← h]
 
 /-- If legal validation succeeds, the source square is empty on the next board. -/
 theorem next_board_source_empty_of_validateLegalPly_ok
@@ -549,13 +724,18 @@ theorem validateCastlingRight_ok_of_validateLegalPly_ok
                       simp [hPath] at h
                   | Except.ok _ =>
                       simp [hPath] at h
-                      match hCheck : (Legal.nextState game pseudo).board.hasKingInCheck game.turn with
-                      | true =>
-                          simp [hCheck] at h
-                      | false =>
-                          simp [hCheck] at h
-                          rw [← h]
-                          exact hCastle
+                      match hNoKing : Legal.validateDoesNotCaptureKing game pseudo with
+                      | Except.error error =>
+                          simp [hNoKing] at h
+                      | Except.ok _ =>
+                          simp [hNoKing] at h
+                          match hCheck : (Legal.nextState game pseudo).board.hasKingInCheck game.turn with
+                          | true =>
+                              simp [hCheck] at h
+                          | false =>
+                              simp [hCheck] at h
+                              rw [← h]
+                              exact hCastle
 
 /-- If legal validation succeeds, then en-passant target validation also succeeded. -/
 theorem validateEnPassantTarget_ok_of_validateLegalPly_ok
@@ -589,13 +769,18 @@ theorem validateEnPassantTarget_ok_of_validateLegalPly_ok
                       simp [hPath] at h
                   | Except.ok _ =>
                       simp [hPath] at h
-                      match hCheck : (Legal.nextState game pseudo).board.hasKingInCheck game.turn with
-                      | true =>
-                          simp [hCheck] at h
-                      | false =>
-                          simp [hCheck] at h
-                          rw [← h]
-                          exact hEp
+                      match hNoKing : Legal.validateDoesNotCaptureKing game pseudo with
+                      | Except.error error =>
+                          simp [hNoKing] at h
+                      | Except.ok _ =>
+                          simp [hNoKing] at h
+                          match hCheck : (Legal.nextState game pseudo).board.hasKingInCheck game.turn with
+                          | true =>
+                              simp [hCheck] at h
+                          | false =>
+                              simp [hCheck] at h
+                              rw [← h]
+                              exact hEp
 
 /-- If legal validation succeeds, then castling king-path validation also succeeded. -/
 theorem validateCastlingKingPath_ok_of_validateLegalPly_ok
@@ -629,13 +814,63 @@ theorem validateCastlingKingPath_ok_of_validateLegalPly_ok
                   | Except.ok u =>
                       cases u
                       simp [hPath] at h
-                      match hCheck : (Legal.nextState game pseudo).board.hasKingInCheck game.turn with
-                      | true =>
-                          simp [hCheck] at h
-                      | false =>
-                          simp [hCheck] at h
-                          rw [← h]
-                          exact hPath
+                      match hNoKing : Legal.validateDoesNotCaptureKing game pseudo with
+                      | Except.error error =>
+                          simp [hNoKing] at h
+                      | Except.ok _ =>
+                          simp [hNoKing] at h
+                          match hCheck : (Legal.nextState game pseudo).board.hasKingInCheck game.turn with
+                          | true =>
+                              simp [hCheck] at h
+                          | false =>
+                              simp [hCheck] at h
+                              rw [← h]
+                              exact hPath
+
+/-- If legal validation succeeds, then king-capture validation also succeeded. -/
+theorem validateDoesNotCaptureKing_ok_of_validateLegalPly_ok
+    {game : GameState} {ply : Ply} {legal : LegalPly}
+    (h : validateLegalPly game ply = Except.ok legal) :
+    Legal.validateDoesNotCaptureKing game legal.pseudoLegal = Except.ok () := by
+  unfold validateLegalPly Legal.validatePseudoLegal at h
+  match hPseudo : validatePseudoLegalPly game.board ply with
+  | Except.error error =>
+      simp [hPseudo] at h
+  | Except.ok pseudo =>
+      simp [hPseudo] at h
+      match hTurn : Legal.validateTurn game pseudo with
+      | Except.error error =>
+          simp [hTurn] at h
+      | Except.ok _ =>
+          simp [hTurn] at h
+          match hCastle : Legal.validateCastlingRight game pseudo with
+          | Except.error error =>
+              simp [hCastle] at h
+          | Except.ok _ =>
+              simp [hCastle] at h
+              match hEp : Legal.validateEnPassantTarget game pseudo with
+              | Except.error error =>
+                  simp [hEp] at h
+              | Except.ok _ =>
+                  simp [hEp] at h
+                  match hPath : Legal.validateCastlingKingPath game pseudo with
+                  | Except.error error =>
+                      simp [hPath] at h
+                  | Except.ok _ =>
+                      simp [hPath] at h
+                      match hNoKing : Legal.validateDoesNotCaptureKing game pseudo with
+                      | Except.error error =>
+                          simp [hNoKing] at h
+                      | Except.ok u =>
+                          cases u
+                          simp [hNoKing] at h
+                          match hCheck : (Legal.nextState game pseudo).board.hasKingInCheck game.turn with
+                          | true =>
+                              simp [hCheck] at h
+                          | false =>
+                              simp [hCheck] at h
+                              rw [← h]
+                              exact hNoKing
 
 /-- If legal validation succeeds, the moving side's king is safe on the next board. -/
 theorem not_hasKingInCheck_next_of_validateLegalPly_ok
@@ -668,13 +903,111 @@ theorem not_hasKingInCheck_next_of_validateLegalPly_ok
                       simp [hPath] at h
                   | Except.ok _ =>
                       simp [hPath] at h
-                      match hCheck : (Legal.nextState game pseudo).board.hasKingInCheck game.turn with
-                      | true =>
-                          simp [hCheck] at h
-                      | false =>
-                          simp [hCheck] at h
-                          rw [← h]
-                          exact hCheck
+                      match hNoKing : Legal.validateDoesNotCaptureKing game pseudo with
+                      | Except.error error =>
+                          simp [hNoKing] at h
+                      | Except.ok _ =>
+                          simp [hNoKing] at h
+                          match hCheck : (Legal.nextState game pseudo).board.hasKingInCheck game.turn with
+                          | true =>
+                              simp [hCheck] at h
+                          | false =>
+                              simp [hCheck] at h
+                              rw [← h]
+                              exact hCheck
+
+/-- Successful king-capture validation means the destination did not contain a king. -/
+theorem capturesKing_eq_false_of_validateDoesNotCaptureKing_ok
+    {game : GameState} {pseudo : PseudoLegalPly} {u : Unit}
+    (h : Legal.validateDoesNotCaptureKing game pseudo = Except.ok u) :
+    Legal.capturesKing game pseudo = false := by
+  cases u
+  unfold Legal.validateDoesNotCaptureKing at h
+  match hCapture : Legal.capturesKing game pseudo with
+  | true =>
+      simp [hCapture] at h
+  | false =>
+      rfl
+
+/--
+If legal validation succeeds, the original destination square was not occupied
+by a king of either color.
+-/
+theorem target_not_king_of_validateLegalPly_ok
+    {game : GameState} {ply : Ply} {legal : LegalPly}
+    (h : validateLegalPly game ply = Except.ok legal)
+    (color : Color) :
+    game.board.get ply.dst ≠ some { color := color, kind := .king } := by
+  have hNoKing :=
+    validateDoesNotCaptureKing_ok_of_validateLegalPly_ok h
+  have hNoCapture :=
+    capturesKing_eq_false_of_validateDoesNotCaptureKing_ok hNoKing
+  have hPseudo := pseudoLegal_ok_of_validateLegalPly_ok h
+  have hPly := PseudoLegalPly.ply_eq_of_validatePseudoLegalPly_ok hPseudo
+  intro hTarget
+  unfold Legal.capturesKing Legal.squareHasKing at hNoCapture
+  rw [hPly, hTarget] at hNoCapture
+  simp at hNoCapture
+
+/--
+If legal validation succeeds with an en-passant effect, the captured-pawn
+square was not occupied by a king.
+-/
+theorem enPassant_capturedPawn_not_king_of_validateLegalPly_ok
+    {game : GameState} {ply : Ply} {legal : LegalPly} {capturedPawn : Square}
+    (h : validateLegalPly game ply = Except.ok legal)
+    (hEffect : legal.pseudoLegal.effect = .enPassant capturedPawn)
+    (color : Color) :
+    game.board.get capturedPawn ≠ some ({ color := color, kind := .king } : Piece) := by
+  have hNoKing :=
+    validateDoesNotCaptureKing_ok_of_validateLegalPly_ok h
+  have hNoCapture :=
+    capturesKing_eq_false_of_validateDoesNotCaptureKing_ok hNoKing
+  intro hCaptured
+  unfold Legal.capturesKing Legal.squareHasKing at hNoCapture
+  rw [hEffect] at hNoCapture
+  simp [hCaptured] at hNoCapture
+
+/--
+If legal validation succeeds with a castling effect, the rook destination was
+not occupied by a king.
+-/
+theorem castle_rookDst_not_king_of_validateLegalPly_ok
+    {game : GameState} {ply : Ply} {legal : LegalPly} {rookSrc rookDst : Square}
+    (h : validateLegalPly game ply = Except.ok legal)
+    (hEffect : legal.pseudoLegal.effect = .castle rookSrc rookDst)
+    (color : Color) :
+    game.board.get rookDst ≠ some ({ color := color, kind := .king } : Piece) := by
+  have hNoKing :=
+    validateDoesNotCaptureKing_ok_of_validateLegalPly_ok h
+  have hNoCapture :=
+    capturesKing_eq_false_of_validateDoesNotCaptureKing_ok hNoKing
+  intro hRookDst
+  unfold Legal.capturesKing Legal.squareHasKing at hNoCapture
+  rw [hEffect] at hNoCapture
+  simp [hRookDst] at hNoCapture
+
+/--
+If legal validation succeeds with a castling effect, the rook source was not
+occupied by a king.
+-/
+theorem castle_rookSrc_not_king_of_validateLegalPly_ok
+    {game : GameState} {ply : Ply} {legal : LegalPly} {rookSrc rookDst : Square}
+    (h : validateLegalPly game ply = Except.ok legal)
+    (hEffect : legal.pseudoLegal.effect = .castle rookSrc rookDst)
+    (color : Color) :
+    game.board.get rookSrc ≠ some ({ color := color, kind := .king } : Piece) := by
+  have hPseudo := pseudoLegal_ok_of_validateLegalPly_ok h
+  have hRook :
+    game.board.get rookSrc =
+        some ({ color := legal.pseudoLegal.piece.color, kind := .rook } : Piece) :=
+    Legal.rookSrc_eq_of_validatePseudoLegalPly_ok_castle hPseudo hEffect
+  intro hKing
+  rw [hRook] at hKing
+  injection hKing with hPiece
+  have hKind : PieceKind.rook = PieceKind.king :=
+    congrArg Piece.kind hPiece
+  contradiction
 
 /--
 If legal validation succeeds, then in the resulting position the player who

@@ -125,11 +125,10 @@ def sameRank (src dst : Square) : Bool :=
 def sameDiagonal (src dst : Square) : Bool :=
   decide (fileDistance src dst = rankDistance src dst)
 
-/-- Whether two distinct squares are adjacent by king movement. -/
+/-- Whether two squares are at most one king step apart, allowing equality. -/
 def adjacent (src dst : Square) : Bool :=
   fileDistance src dst <= 1 &&
-    rankDistance src dst <= 1 &&
-    (fileDistance src dst + rankDistance src dst > 0)
+    rankDistance src dst <= 1
 
 /-- Offset a square by signed file and rank deltas, failing off-board. -/
 def offset? (square : Square) (df dr : Int) : Option Square :=
@@ -220,12 +219,11 @@ theorem ofNat?_eq_some_rank {file rank : Nat} {square : Square} :
     sameDiagonal square square := by
   simp only [sameDiagonal, fileDistance_self, rankDistance_self, decide_true]
 
-/-- A square is not adjacent to itself. -/
-@[simp] theorem adjacent_self_eq_false (square : Square) :
-    ¬ adjacent square square := by
+/-- A square is adjacent to itself. -/
+@[simp] theorem adjacent_self (square : Square) :
+    adjacent square square := by
   simp only [adjacent, fileDistance_self, Nat.zero_le, decide_true, rankDistance_self,
-    Bool.and_self, Nat.add_zero, gt_iff_lt, Nat.lt_irrefl, decide_false, Bool.and_false,
-    Bool.false_eq_true, not_false_eq_true]
+    Bool.and_self]
 
 /-- Same-file is symmetric. -/
 theorem sameFile_comm (a b : Square) :
