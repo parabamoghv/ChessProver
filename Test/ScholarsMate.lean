@@ -144,7 +144,7 @@ theorem scholarsMate_final_isCheckmate :
 def scholarsMate_penultimate_mateSequence :
     Reachability.MateSequence scholarsMatePenultimate :=
   Reachability.mateSequence_of_oneStep
-    (Reachability.oneStep_of_applyLegalPly_ok scholarsMate_apply_h5f7_ok)
+    (Reachability.OneStep.of_applyLegalPly_ok scholarsMate_apply_h5f7_ok)
     (Reachability.getsMatedSequence_of_checkmate scholarsMate_final_isCheckmate)
 
 /-- The final result of the Scholar's Mate test line. -/

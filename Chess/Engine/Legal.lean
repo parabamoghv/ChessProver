@@ -69,18 +69,13 @@ structure LegalPly where
 
 namespace Legal
 
-/-- The home rank for a color's king and rooks in classical chess. -/
-def homeRank : Color → Nat
-  | .white => 0
-  | .black => 7
-
 /-- Whether `square` is the classical kingside rook home square for `color`. -/
 def isKingsideRookHome (color : Color) (square : Square) : Bool :=
-  square.fileNat = 7 && square.rankNat = homeRank color
+  square = Movement.rookHomeSquare color .kingside
 
 /-- Whether `square` is the classical queenside rook home square for `color`. -/
 def isQueensideRookHome (color : Color) (square : Square) : Bool :=
-  square.fileNat = 0 && square.rankNat = homeRank color
+  square = Movement.rookHomeSquare color .queenside
 
 /-- Remove any castling right associated with a rook home square. -/
 def removeRookRightAtSquare
@@ -92,15 +87,6 @@ def removeRookRightAtSquare
     rights.removeQueenside color
   else
     rights
-
-/-- Infer the classical castling side from a king ply, if possible. -/
-def castleSide? (ply : Ply) : Option CastleSide :=
-  if ply.src.rank = ply.dst.rank && ply.src.fileNat = 4 && ply.dst.fileNat = 6 then
-    some .kingside
-  else if ply.src.rank = ply.dst.rank && ply.src.fileNat = 4 && ply.dst.fileNat = 2 then
-    some .queenside
-  else
-    none
 
 /-- Whether a ply effect is an en-passant capture allowed by this game state. (If en passant then target ok) -/
 def enPassantTargetOk (game : GameState) (ply : Ply) (effect : PlyEffect) : Bool :=
@@ -115,7 +101,7 @@ def enPassantTargetOk (game : GameState) (ply : Ply) (effect : PlyEffect) : Bool
 def castlingRightOk (game : GameState) (ply : Ply) (effect : PlyEffect) : Bool :=
   match effect with
   | .castle _ _ =>
-      match castleSide? ply with
+      match Movement.castleSide? ply with
       | some side => game.castlingRights.hasRight game.turn side
       | none => false
   | _ => true
@@ -154,7 +140,6 @@ def hasOpponentPawn (board : Board) (color : Color) (square : Square) : Bool :=
   board.get square = some { color := color.other, kind := .pawn }
 
 /-- Whether an adjacent opponent pawn can use an en-passant target. -/
--- Think: We can redefine this using `enPassantTarget` instead of `capturedPawn`. We need to do offset by -1 and forward delta for queenside, and offset by +1 and forward delta for kingside. Reason: We use enPassantTarget everywhere so we dont need to recalculate caturedPawn.
 def hasEnPassantCapturer (board : Board) (color : Color) (capturedPawn : Square) : Bool :=
   let queenSideCapturer :=
     match capturedPawn.offset? (-1) 0 with
@@ -180,7 +165,6 @@ def nextEnPassant
     match pseudo.ply.src.offset? 0 (Movement.pawnForwardDelta pseudo.piece.color) with
     | some target =>
         let capturedPawn := pseudo.ply.dst
-        -- Think: Assuming we redefine the above, we can directly use target. We dont even have to use nextBoard. We use hasEnPassantCapturer game.board pseudo.piece.color target.
         if hasEnPassantCapturer nextBoard pseudo.piece.color capturedPawn then
           some target
         else
@@ -195,7 +179,6 @@ def nextState (game : GameState) (pseudo : PseudoLegalPly) : GameState :=
   { board := nextBoard
     turn := game.turn.other
     castlingRights := nextCastlingRights game pseudo
-    -- Think: Assuming above changes are made, nextEnPassantTarget is just nextEnPassant game pseudo.
     enPassantTarget := nextEnPassant game nextBoard pseudo }
 
 /-- Lift pseudo-legal validation errors into legal-ply errors. -/

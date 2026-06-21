@@ -708,17 +708,10 @@ def nextOpponentKingSquareOfOneStep
     (step : Reachability.OneStep game next)
     (kp : KingPairData game) :
     Square :=
-  if step.witnessPly.src = kp.turnKingSquare then
-    step.witnessPly.dst
+  if step.src = kp.turnKingSquare then
+    step.dst
   else
     kp.turnKingSquare
-
-/-- A one-step transition switches the side to move. -/
-theorem next_turn_eq_other_of_oneStep
-    {game next : GameState}
-    (step : Reachability.OneStep game next) :
-    next.turn = game.turn.other := by
-  exact LegalPly.next_turn_eq_other_of_applyLegalPly_ok step.certificate
 
 /-- The computed next side-to-move king square is the old opponent king square. -/
 theorem nextTurnKingSquareOfOneStep_eq
@@ -735,12 +728,12 @@ theorem opponentKingSquare_ne_oneStep_src
     {game next : GameState}
     (step : Reachability.OneStep game next)
     (kp : KingPairData game) :
-    kp.opponentKingSquare ≠ step.witnessPly.src := by
+    kp.opponentKingSquare ≠ step.src := by
   intro hEq
   rcases LegalPly.exists_validateLegalPly_ok_of_applyLegalPly_ok step.certificate with
     ⟨legal, hValidate, _hNext⟩
   have hSource :
-      game.board.get step.witnessPly.src = some legal.pseudoLegal.piece :=
+      game.board.get step.src = some legal.pseudoLegal.piece :=
     LegalPly.source_has_piece_of_validateLegalPly_ok hValidate
   have hTurn :
       legal.pseudoLegal.piece.color = game.turn :=
@@ -760,12 +753,12 @@ theorem opponentKingSquare_ne_oneStep_dst
     {game next : GameState}
     (step : Reachability.OneStep game next)
     (kp : KingPairData game) :
-    kp.opponentKingSquare ≠ step.witnessPly.dst := by
+    kp.opponentKingSquare ≠ step.dst := by
   intro hEq
   rcases LegalPly.exists_validateLegalPly_ok_of_applyLegalPly_ok step.certificate with
     ⟨legal, hValidate, _hNext⟩
   have hNotKing :
-      game.board.get step.witnessPly.dst ≠
+      game.board.get step.dst ≠
         some ({ color := game.turn.other, kind := .king } : Piece) :=
     LegalPly.target_not_king_of_validateLegalPly_ok hValidate game.turn.other
   rw [← hEq, kp.opponentKing] at hNotKing
@@ -779,12 +772,12 @@ theorem turnKingSquare_ne_oneStep_dst
     {game next : GameState}
     (step : Reachability.OneStep game next)
     (kp : KingPairData game) :
-    kp.turnKingSquare ≠ step.witnessPly.dst := by
+    kp.turnKingSquare ≠ step.dst := by
   intro hEq
   rcases LegalPly.exists_validateLegalPly_ok_of_applyLegalPly_ok step.certificate with
     ⟨legal, hValidate, _hNext⟩
   have hNotKing :
-      game.board.get step.witnessPly.dst ≠
+      game.board.get step.dst ≠
         some ({ color := game.turn, kind := .king } : Piece) :=
     LegalPly.target_not_king_of_validateLegalPly_ok hValidate game.turn
   rw [← hEq, kp.turnKing] at hNotKing
@@ -800,8 +793,8 @@ theorem next_board_get_preserved_king_of_oneStep
     (step : Reachability.OneStep game next)
     {square : Square} {color : Color}
     (hKing : game.board.get square = some ({ color := color, kind := .king } : Piece))
-    (hSrc : square ≠ step.witnessPly.src)
-    (hDst : square ≠ step.witnessPly.dst) :
+    (hSrc : square ≠ step.src)
+    (hDst : square ≠ step.dst) :
     next.board.get square = some ({ color := color, kind := .king } : Piece) := by
   rcases LegalPly.exists_validateLegalPly_ok_of_applyLegalPly_ok step.certificate with
     ⟨legal, hValidate, hNext⟩
@@ -865,7 +858,7 @@ theorem next_turnKing_of_kingPairData_oneStep
     next_board_get_preserved_king_of_oneStep step kp.opponentKing
       (opponentKingSquare_ne_oneStep_src step kp)
       (opponentKingSquare_ne_oneStep_dst step kp)
-  have hTurn := next_turn_eq_other_of_oneStep step
+  have hTurn := step.next_turn
   unfold nextTurnKingSquareOfOneStep
   rw [hTurn]
   exact hPreserved
@@ -878,7 +871,7 @@ theorem pseudoLegal_piece_eq_turnKing_of_oneStep_src_eq
     {game next : GameState}
     (step : Reachability.OneStep game next)
     (kp : KingPairData game)
-    (hSrc : step.witnessPly.src = kp.turnKingSquare) :
+    (hSrc : step.src = kp.turnKingSquare) :
     ∃ legal : LegalPly,
       validateLegalPly game step.witnessPly = Except.ok legal ∧
         legal.next = next ∧
@@ -886,7 +879,7 @@ theorem pseudoLegal_piece_eq_turnKing_of_oneStep_src_eq
   rcases LegalPly.exists_validateLegalPly_ok_of_applyLegalPly_ok step.certificate with
     ⟨legal, hValidate, hNext⟩
   have hSource :
-      game.board.get step.witnessPly.src = some legal.pseudoLegal.piece :=
+      game.board.get step.src = some legal.pseudoLegal.piece :=
     LegalPly.source_has_piece_of_validateLegalPly_ok hValidate
   rw [hSrc, kp.turnKing] at hSource
   injection hSource with hPiece
@@ -900,9 +893,10 @@ theorem next_board_get_dst_of_turnKing_oneStep
     {game next : GameState}
     (step : Reachability.OneStep game next)
     (kp : KingPairData game)
-    (hSrc : step.witnessPly.src = kp.turnKingSquare) :
-    next.board.get step.witnessPly.dst =
+    (hSrc : step.src = kp.turnKingSquare) :
+    next.board.get step.dst =
       some ({ color := game.turn, kind := .king } : Piece) := by
+  change step.witnessPly.src = kp.turnKingSquare at hSrc
   rcases pseudoLegal_piece_eq_turnKing_of_oneStep_src_eq step kp hSrc with
     ⟨legal, hValidate, hNext, hPiece⟩
   have hPseudo := LegalPly.pseudoLegal_ok_of_validateLegalPly_ok hValidate
@@ -922,12 +916,8 @@ theorem next_board_get_dst_of_turnKing_oneStep
       rw [Board.get_applyPlyEffect_ordinary_dst]
       rw [hPly, hSrc, kp.turnKing]
     · rw [hCastle]
-      have hRookDstSome :
-          Movement.classicalCastleRookDst? step.witnessPly = some rookDst :=
-        LegalPly.classicalCastleRookDst?_eq_some_of_validatePseudoLegalPly_ok_castle
-          hPseudo hCastle
-      have hDstNeRookDst : step.witnessPly.dst ≠ rookDst :=
-        Legal.dst_ne_of_classicalCastleRookDst?_eq_some hRookDstSome
+      have hDstNeRookDst : step.dst ≠ rookDst :=
+        Legal.dst_ne_rookDst_of_validatePseudoLegalPly_ok_castle hPseudo hCastle
       have hDstNeRookDstPseudo : legal.pseudoLegal.ply.dst ≠ rookDst := by
         rw [hPly]
         exact hDstNeRookDst
@@ -942,9 +932,9 @@ theorem next_opponentKing_of_kingPairData_oneStep
     (kp : KingPairData game) :
     next.board.get (nextOpponentKingSquareOfOneStep step kp) =
       some ({ color := next.turn.other, kind := .king } : Piece) := by
-  have hTurn := next_turn_eq_other_of_oneStep step
+  have hTurn := step.next_turn
   unfold nextOpponentKingSquareOfOneStep
-  by_cases hSrc : step.witnessPly.src = kp.turnKingSquare
+  by_cases hSrc : step.src = kp.turnKingSquare
   · rw [hSrc]
     have hMoved := next_board_get_dst_of_turnKing_oneStep step kp hSrc
     rw [hTurn]

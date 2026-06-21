@@ -3,6 +3,12 @@ import Chess.Engine.Ply
 
 namespace Chess
 
+/-- The two named sides on which castling can occur. -/
+inductive CastleSide where
+  | kingside
+  | queenside
+  deriving Repr, DecidableEq
+
 /-
 Shared movement and attack-shape predicates.
 
@@ -11,6 +17,72 @@ They provide the reusable geometry and board-occupancy checks used by
 pseudo-legal validation and attack detection.
 -/
 namespace Movement
+
+/-- The home-rank index for pieces of the given color. -/
+def homeRank : Color → BoardIndex
+  | .white => 0
+  | .black => 7
+
+/-- A square on the home rank of the given color. -/
+def homeRankSquare (color : Color) (file : BoardIndex) : Square :=
+  { file, rank := homeRank color }
+
+/-- The classical home square of the king. -/
+def kingHomeSquare (color : Color) : Square :=
+  homeRankSquare color 4
+
+/-- The classical home square of the queen. -/
+def queenHomeSquare (color : Color) : Square :=
+  homeRankSquare color 3
+
+/-- The classical home square of the rook on the named side. -/
+def rookHomeSquare (color : Color) (side : CastleSide) : Square :=
+  match side with
+  | .kingside => homeRankSquare color 7
+  | .queenside => homeRankSquare color 0
+
+/-- The classical home square of the bishop on the named side. -/
+def bishopHomeSquare (color : Color) (side : CastleSide) : Square :=
+  match side with
+  | .kingside => homeRankSquare color 5
+  | .queenside => homeRankSquare color 2
+
+/-- The classical home square of the knight on the named side. -/
+def knightHomeSquare (color : Color) (side : CastleSide) : Square :=
+  match side with
+  | .kingside => homeRankSquare color 6
+  | .queenside => homeRankSquare color 1
+
+/--
+The classical king destination for castling on the named side.
+
+Chess960 support can replace this fixed setup with position-dependent castling
+geometry while preserving the validation interface.
+-/
+def kingCastleSquare (color : Color) (side : CastleSide) : Square :=
+  match side with
+  | .kingside => homeRankSquare color 6
+  | .queenside => homeRankSquare color 2
+
+/--
+The classical rook destination for castling on the named side.
+
+Chess960 support can replace this fixed setup with position-dependent castling
+geometry while preserving the validation interface.
+-/
+def rookCastleSquare (color : Color) (side : CastleSide) : Square :=
+  match side with
+  | .kingside => homeRankSquare color 5
+  | .queenside => homeRankSquare color 3
+
+/-- Infer the side of a castling-shaped king ply from its horizontal direction. -/
+def castleSide? (ply : Ply) : Option CastleSide :=
+  if ply.src.fileNat < ply.dst.fileNat then
+    some .kingside
+  else if ply.dst.fileNat < ply.src.fileNat then
+    some .queenside
+  else
+    none
 
 /-- The signed rank step for a pawn of this color. -/
 def pawnForwardDelta : Color → Int
@@ -82,34 +154,6 @@ def queenAttacksSquare (board : Board) (src dst : Square) : Bool :=
 /-- Whether a king attacks `dst` from `src` by ordinary king movement. -/
 def kingAttacksSquare (src dst : Square) : Bool :=
   Square.adjacent src dst && src ≠ dst
-
-/-- The classical rook source for a king ply that looks like castling. -/
-def classicalCastleRookSrc? (ply : Ply) : Option Square :=
-  if ply.src.rank = ply.dst.rank && ply.src.fileNat = 4 && ply.dst.fileNat = 6 then
-    Square.ofNat? 7 ply.src.rankNat
-  else if ply.src.rank = ply.dst.rank && ply.src.fileNat = 4 && ply.dst.fileNat = 2 then
-    Square.ofNat? 0 ply.src.rankNat
-  else
-    none
-
-/-- The classical rook destination for a king ply that looks like castling. -/
-def classicalCastleRookDst? (ply : Ply) : Option Square :=
-  if ply.src.rank = ply.dst.rank && ply.src.fileNat = 4 && ply.dst.fileNat = 6 then
-    Square.ofNat? 5 ply.src.rankNat
-  else if ply.src.rank = ply.dst.rank && ply.src.fileNat = 4 && ply.dst.fileNat = 2 then
-    Square.ofNat? 3 ply.src.rankNat
-  else
-    none
-
-/-- Whether the board has the classical rook/path shape needed for castling. -/
-def kingCastleShape (board : Board) (color : Color) (ply : Ply) : Bool :=
-  match classicalCastleRookSrc? ply, classicalCastleRookDst? ply with
-  | some rookSrc, some _rookDst =>
-      match board.get rookSrc with
-      | some rook =>
-          rook.color = color && rook.kind = .rook && board.pathClear ply.src rookSrc
-      | none => false
-  | _, _ => false
 
 /-- Whether a concrete piece on `src` attacks `dst` on this board. -/
 def pieceAttacksSquare (board : Board) (src : Square) (piece : Piece) (dst : Square) : Bool :=

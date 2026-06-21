@@ -29,6 +29,7 @@ end Api
 
 end Color
 
+
 /-- The kind of chess piece, ignoring color. -/
 inductive PieceKind where
   | king

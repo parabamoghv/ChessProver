@@ -37,6 +37,7 @@ Chess/
 
     Engine/
       Geometry.lean
+      PseudoLegal.lean
       Legal.lean
       Game.lean
 
@@ -200,7 +201,8 @@ Geometry API lemmas:
 - [x] `Square.sameFile_self`;
 - [x] `Square.sameRank_self`;
 - [x] `Square.sameDiagonal_self`;
-- [x] `Square.adjacent_self_eq_false`;
+- [x] `Square.adjacent_self` (geometric adjacency includes equality, while
+  `kingAttacksSquare` additionally requires distinct squares);
 - [x] `Square.sameFile_comm`;
 - [x] `Square.sameFile_trans`;
 - [x] `Square.sameRank_comm`;
@@ -393,8 +395,9 @@ Implemented movement predicates:
 - [x] rook attack shape with path clearing;
 - [x] queen attack shape with path clearing;
 - [x] king adjacent attack shape;
-- [x] classical castling rook source/destination helpers;
-- [x] classical castling board-shape predicate.
+- [x] classical home squares for kings, queens, rooks, bishops, and knights;
+- [x] classical king and rook castling destination squares;
+- [x] castling-side inference from a king ply.
 
 Next movement task:
 
@@ -418,8 +421,9 @@ Pseudo-legal ply checks:
 - [x] promotion starts from the penultimate rank and lands on the final rank;
 - [x] promotion piece is queen, rook, bishop, or knight;
 - [x] castling shape is a king ply from home square to the castling target;
-- [x] raw castling board facts hold: home king and rook, empty between-squares, and
-  correct rook side;
+- [x] raw castling board facts hold: exact king and rook home squares, exact
+  classical destinations, an empty king destination, and a clear king-to-rook
+  path;
 - [x] en passant shape holds: pawn on fifth rank, diagonal ply to empty square,
   opponent pawn adjacent on the source rank.
 
@@ -639,6 +643,22 @@ Initial proof targets:
 - [x] one-step reachability implies the player who just played is not in check.
 - [x] one-step reachability changes both the turn and the board;
 - [x] a pseudo-legal king ply has only an ordinary or castling effect.
+- [x] successful application recovers its concrete `LegalPly` certificate
+  without choice, behind an opaque specification boundary;
+- [x] `OneStep.piece` and `OneStep.plyEffect` expose the moved piece and effect;
+- [x] `OneStep.src`, `OneStep.dst`, and `OneStep.color` expose the ply endpoints
+  and moving color;
+- [x] every `OneStep` starts on its moved piece, cannot target a same-color
+  piece, clears its source, and has promotion-aware destination contents;
+- [x] an ordinary pawn ply is characterized as a double march, single march,
+  or pawn attack at every theory layer;
+- [x] ordinary knight, bishop, rook, queen, and king attack facts lift from
+  pseudo-legal validation through legal application to `OneStep`;
+- [x] ordinary bishop, rook, and king steps expose their required clear paths;
+- [x] promotion, en-passant, and castling steps expose their complete
+  piece/geometry/board-effect data;
+- [x] each ply effect preserves every square outside the squares it explicitly
+  changes.
 
 These theorems should be developed alongside the engine, not after the engine
 is already large.

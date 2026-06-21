@@ -12,6 +12,24 @@ namespace Engine
 
 namespace Geometry
 
+/-- Two squares have file distance zero exactly when their files agree. -/
+theorem fileDistance_eq_zero_iff (a b : Square) :
+    Square.fileDistance a b = 0 ↔ a.file = b.file := by
+  rcases a with ⟨⟨af, haf⟩, ar⟩
+  rcases b with ⟨⟨bf, hbf⟩, br⟩
+  simp only [Square.fileDistance, Square.fileDelta, Square.fileInt,
+    BoardIndex.toInt, BoardIndex.toNat, Square.absInt]
+  split <;> simp_all <;> omega
+
+/-- Two squares have rank distance zero exactly when their ranks agree. -/
+theorem rankDistance_eq_zero_iff (a b : Square) :
+    Square.rankDistance a b = 0 ↔ a.rank = b.rank := by
+  rcases a with ⟨af, ⟨ar, har⟩⟩
+  rcases b with ⟨bf, ⟨br, hbr⟩⟩
+  simp only [Square.rankDistance, Square.rankDelta, Square.rankInt,
+    BoardIndex.toInt, BoardIndex.toNat, Square.absInt]
+  split <;> simp_all <;> omega
+
 /-- If two squares are not adjacent, then one coordinate distance is greater than one. -/
 theorem file_or_rank_far_of_not_adjacentSquares
     {a b : Square}

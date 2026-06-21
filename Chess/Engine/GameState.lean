@@ -1,13 +1,8 @@
 import Chess.Engine.Board
+import Chess.Engine.Movement
 import Chess.Engine.Ply
 
 namespace Chess
-
-/-- The two named sides on which castling can occur. -/
-inductive CastleSide where
-  | kingside
-  | queenside
-  deriving Repr, DecidableEq
 
 /--
 The historical castling rights for both players.

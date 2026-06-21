@@ -42,10 +42,10 @@ pieces.
 -/
 def applyPlyEffect (board : Board) (ply : Ply) (effect : PlyEffect) : Board :=
   match effect with
-  | .ordinary => board.applyOrdinaryPly ply
   | .promotion kind => board.applyPromotionPly ply kind
   | .enPassant capturedPawn => board.applyEnPassantPly ply capturedPawn
   | .castle rookSrc rookDst => board.applyCastlePly ply.src ply.dst rookSrc rookDst
+  | _ => board.applyOrdinaryPly ply
 
 section Api
 

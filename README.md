@@ -114,7 +114,9 @@ validateLegalPly :
 
 Pseudo-legal validation is board-local. It checks source and destination
 occupancy, piece movement, sliding paths, pawn movement and promotion shape,
-en-passant shape, and classical castling shape.
+en-passant shape, and classical castling shape. Classical castling requires the
+king and rook on their exact home squares, their classical destination squares,
+and a clear king-to-rook path.
 
 Legal validation adds stateful rules:
 
@@ -143,8 +145,11 @@ next ply.
 
 Castling is represented by the king's source and destination plus the rook
 source and destination in `PlyEffect.castle`. Pseudo-legal validation checks the
-classical king, rook, and clear-path shape. Legal validation checks historical
-rights and king-path safety. Execution relocates king and rook atomically.
+classical king and rook home squares, exact destinations, and clear king-to-rook
+path. Legal validation checks historical rights and king-path safety. Execution
+relocates king and rook atomically; this lower execution primitive can also
+represent Chess960-style king/rook relocation even though validation currently
+recognizes classical castling only.
 
 ### Game state and termination
 
@@ -174,6 +179,17 @@ that applying it produces `target`. `Reachability.ReachablePath` carries a
 finite chain of such steps; `Reachability.Reachable` is its propositional
 existence wrapper. The theory also contains continuation/checkmate predicates
 and mutually inductive `MateSequence` and `GetsMatedSequence` data.
+
+Successful application recovers its witnessing `LegalPly` without choice. The
+recovery implementation is opaque so downstream theory uses its validator and
+next-state equations without unfolding the engine. Consequently,
+`OneStep.piece` and `OneStep.plyEffect` expose the moved piece and interpreted
+effect. `OneStep.src`, `OneStep.dst`, and `OneStep.color` provide the basic
+chess-level transition data. The current API proves source occupancy, exclusion
+of a same-color target, source clearing, promotion-aware destination contents,
+piece-specific movement facts, effect-specific changed squares, and unchanged
+contents everywhere else. These facts are lifted through pseudo-legal
+validation, legal validation, and application.
 
 The King-vs-King development currently provides:
 
@@ -211,6 +227,7 @@ Chess/
     Reachability.lean
     Engine/
       Geometry.lean
+      PseudoLegal.lean
       Legal.lean
       Game.lean
     Pieces/

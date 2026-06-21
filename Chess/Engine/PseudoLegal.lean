@@ -164,16 +164,18 @@ def validateQueenPly (board : Board) (ply : Ply) :
 def validateCastleShape
     (board : Board) (ply : Ply) (color : Color) :
     Except PseudoLegalPlyError PlyEffect :=
-  match Movement.classicalCastleRookSrc? ply with
+  match Movement.castleSide? ply with
   | none => Except.error .invalidCastleShape
-  | some rookSrc =>
-      match Movement.classicalCastleRookDst? ply with
-      | none => Except.error .invalidCastleShape
-      | some rookDst =>
-          if Movement.kingCastleShape board color ply then
-            Except.ok (.castle rookSrc rookDst)
-          else
-            Except.error .invalidCastleShape
+  | some side =>
+      let rookSrc := Movement.rookHomeSquare color side
+      let rookDst := Movement.rookCastleSquare color side
+      if ply.src = Movement.kingHomeSquare color &&
+          ply.dst = Movement.kingCastleSquare color side &&
+          board.get rookSrc = some ({ color, kind := .rook } : Piece) &&
+          board.pathClear ply.src rookSrc then
+        Except.ok (.castle rookSrc rookDst)
+      else
+        Except.error .invalidCastleShape
 
 /-- Validate a pseudo-legal king ply. -/
 def validateKingPly

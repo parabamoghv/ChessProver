@@ -15,8 +15,11 @@ namespace Pieces
 
 namespace King
 
+/-- A concrete square occupied by a white king in a game state. -/
 structure WhiteKing (game : GameState) where
+  /-- A square witnessing the presence of a white king. -/
   sq : Square
+  /-- The witness square contains a white king. -/
   king : game.board.get sq = some {kind := .king, color := .white}
 
 /-- A game state whose board has exactly one white king. -/
