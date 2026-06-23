@@ -1,4 +1,4 @@
-import Chess.Theory.Engine.Geometry
+-- import Chess.Theory.Engine.Geometry
 import Chess.Theory.Reachability
 
 /-!
@@ -17,59 +17,108 @@ namespace Endgames
 
 namespace KingVsKing
 
-/-- Build a square from zero-based file and rank literals. -/
-def sq (file rank : BoardIndex) : Square :=
-  { file, rank }
-
-/-- The white king's home square `e1`. -/
-def whiteKingHome : Square :=
-  sq 4 0
-
-/-- The black king's home square `e8`. -/
-def blackKingHome : Square :=
-  sq 4 7
-
 /--
-A material-only king-versus-king endgame condition.
+A material-only king-versus-king condition.
 
-This class deliberately records only the bare material shape: every square is
-either empty, occupied by the side-to-move king, or occupied by the opponent
-king.  It does not assert reachability, uniqueness of kings, or king
-separation; those are supplied later by reachable-position theory.
+There is exactly one king of each color, and every occupied square contains a
+king. This class does not assert reachability or geometric king separation.
 -/
-class KingVsKingEndgame (state : GameState) : Prop where
-  /-- Every square is empty or contains one of the two side-indexed kings. -/
-  onlyKingsOrEmpty :
-    ∀ sq : Square,
-      state.board.get sq = some { color := state.turn, kind := .king } ∨
-        state.board.get sq = some { color := state.turn.other, kind := .king } ∨
-        state.board.get sq = none
+class IsKingVsKingMaterial (game : GameState) : Prop where
+  /-- Every color has exactly one king square. -/
+  uniqueKing :
+    ∀ color, ∃ square,
+      game.board.get square = some { color, kind := .king } ∧
+        ∀ otherSquare,
+          game.board.get otherSquare = some { color, kind := .king } →
+          otherSquare = square
+  /-- Every piece on the board is a king. -/
+  onlyKings :
+    ∀ square piece,
+      game.board.get square = some piece →
+      piece.kind = .king
+
+/-- A reachable chess position containing exactly one king of each color and no other pieces. -/
+class IsKingVsKingEndgame (game : GameState) : Prop extends IsKingVsKingMaterial game where
+  /-- The position is reachable from the standard initial game state. -/
+  reachableFromInitial : game.ReachableFromInitial
 
 /--
-Data locating the two kings in a game state.
+Color-indexed data locating the two kings in a game state.
 
 This is the general king invariant we expect to transport along reachable
-paths: the side-to-move king and the opponent king both have named squares, no
-other square contains either king, and the two king squares are separated.
-Unlike `KingVsKingPositionData`, this permits ordinary non-king pieces
+paths: each color has one named king square, every king of that color occupies
+that square, and the two king squares are separated.
+Unlike `KingVsKingEndgameData`, this permits ordinary non-king pieces
 elsewhere on the board.
 -/
 structure KingPairData (state : GameState) where
-  /-- The square occupied by the side-to-move king. -/
-  turnKingSquare : Square
-  /-- The square occupied by the opponent king. -/
-  opponentKingSquare : Square
-  /-- The side-to-move king is on `turnKingSquare`. -/
-  turnKing : state.board.get turnKingSquare = some { color := state.turn, kind := .king }
-  /-- The opponent king is on `opponentKingSquare`. -/
-  opponentKing : state.board.get opponentKingSquare = some { color := state.turn.other, kind := .king }
-  /-- No square other than the two named king squares contains either king. -/
+  /-- The unique king square assigned to each color. -/
+  kingSquare : Color → Square
+  /-- Each assigned square contains the king of its color. -/
+  king : ∀ color,
+    state.board.get (kingSquare color) = some { color, kind := .king }
+  /-- Every king of a color occupies that color's assigned square. -/
   noOtherKings :
-    ∀ sq : Square, sq ≠ turnKingSquare → sq ≠ opponentKingSquare →
-      state.board.get sq ≠ some { color := state.turn, kind := .king } ∧
-        state.board.get sq ≠ some { color := state.turn.other, kind := .king }
-  /-- The two named kings are not geometrically adjacent. -/
-  separatedKings : ¬ Square.adjacent turnKingSquare opponentKingSquare
+    ∀ color square,
+      state.board.get square = some { color, kind := .king } →
+      square = kingSquare color
+  /-- The white and black king squares are not geometrically adjacent. -/
+  separatedKings : ¬ Square.adjacent (kingSquare .white) (kingSquare .black)
+
+section KingPairDataAPI
+
+/-- The square occupied by the king of the side to move. -/
+def KingPairData.turnKingSquare
+    {state : GameState} (kp : KingPairData state) : Square :=
+  kp.kingSquare state.turn
+
+/-- The square occupied by the opponent's king. -/
+def KingPairData.opponentKingSquare
+    {state : GameState} (kp : KingPairData state) : Square :=
+  kp.kingSquare state.turn.other
+
+/-- The side-to-move king occupies its derived turn-relative square. -/
+theorem KingPairData.turnKing
+    {state : GameState} (kp : KingPairData state) :
+    state.board.get kp.turnKingSquare =
+      some { color := state.turn, kind := .king } :=
+  kp.king state.turn
+
+/-- The opposing king occupies its derived turn-relative square. -/
+theorem KingPairData.opponentKing
+    {state : GameState} (kp : KingPairData state) :
+    state.board.get kp.opponentKingSquare =
+      some { color := state.turn.other, kind := .king } :=
+  kp.king state.turn.other
+
+/-- The two named king squares in `KingPairData` are distinct. -/
+theorem KingPairData.kingSquares_ne
+    {state : GameState} (kp : KingPairData state) :
+    kp.turnKingSquare ≠ kp.opponentKingSquare := by
+  intro hEq
+  have hKing := kp.turnKing
+  rw [hEq, kp.opponentKing] at hKing
+  injection hKing with hPiece
+  have hColor := congrArg Piece.color hPiece
+  cases hTurn : state.turn <;> simp [hTurn] at hColor
+
+/-- Any king of the side to move occupies the named turn-king square. -/
+theorem KingPairData.turnKingSquare_eq_of_get
+    {state : GameState} (kp : KingPairData state) {square : Square}
+    (hKing : state.board.get square =
+      some ({ color := state.turn, kind := .king } : Piece)) :
+    square = kp.turnKingSquare :=
+  kp.noOtherKings state.turn square hKing
+
+/-- Any opposing king occupies the named opponent-king square. -/
+theorem KingPairData.opponentKingSquare_eq_of_get
+    {state : GameState} (kp : KingPairData state) {square : Square}
+    (hKing : state.board.get square =
+      some ({ color := state.turn.other, kind := .king } : Piece)) :
+    square = kp.opponentKingSquare :=
+  kp.noOtherKings state.turn.other square hKing
+
+end KingPairDataAPI
 
 /--
 Detailed data for a bare king-versus-king position.
@@ -78,21 +127,108 @@ This is the main workhorse structure for the king-versus-king continuation
 proof.  It contains the two located kings, proves they are separated, and
 proves every square other than the two king squares is empty.
 -/
-structure KingVsKingPositionData (state : GameState) where
-  /-- The square occupied by the side-to-move king. -/
-  turnKingSquare : Square
-  /-- The square occupied by the opponent king. -/
-  opponentKingSquare : Square
-  /-- The side-to-move king is on `turnKingSquare`. -/
-  turnKing : state.board.get turnKingSquare = some { color := state.turn, kind := .king }
-  /-- The opponent king is on `opponentKingSquare`. -/
-  opponentKing : state.board.get opponentKingSquare = some { color := state.turn.other, kind := .king }
-  /-- Every square except the two named king squares is empty. -/
+structure KingVsKingEndgameData (state : GameState) where
+  /-- The square occupied by the king of each color. -/
+  kingSquare : Color → Square
+  /-- Each named square contains the king of its color. -/
+  king : ∀ color,
+    state.board.get (kingSquare color) = some { color, kind := .king }
+  /-- Every square other than both color-indexed king squares is empty. -/
   noNonKings :
-    ∀ sq : Square, sq ≠ turnKingSquare → sq ≠ opponentKingSquare →
-      state.board.get sq = none
-  /-- The two named kings are not geometrically adjacent. -/
-  separatedKings : ¬ Square.adjacent turnKingSquare opponentKingSquare
+    ∀ square : Square, (∀ color, square ≠ kingSquare color) →
+      state.board.get square = none
+  /-- The white and black king squares are not geometrically adjacent. -/
+  separatedKings : ¬ Square.adjacent (kingSquare .white) (kingSquare .black)
+
+section KingVsKingEndgameDataAPI
+
+/-- The square occupied by the king of the side to move. -/
+def KingVsKingEndgameData.turnKingSquare
+    {state : GameState} (kk : KingVsKingEndgameData state) : Square :=
+  kk.kingSquare state.turn
+
+/-- The square occupied by the opponent's king. -/
+def KingVsKingEndgameData.opponentKingSquare
+    {state : GameState} (kk : KingVsKingEndgameData state) : Square :=
+  kk.kingSquare state.turn.other
+
+/-- The side-to-move king occupies its derived turn-relative square. -/
+theorem KingVsKingEndgameData.turnKing
+    {state : GameState} (kk : KingVsKingEndgameData state) :
+    state.board.get kk.turnKingSquare =
+      some { color := state.turn, kind := .king } :=
+  kk.king state.turn
+
+/-- The opposing king occupies its derived turn-relative square. -/
+theorem KingVsKingEndgameData.opponentKing
+    {state : GameState} (kk : KingVsKingEndgameData state) :
+    state.board.get kk.opponentKingSquare =
+      some { color := state.turn.other, kind := .king } :=
+  kk.king state.turn.other
+
+/-- A square distinct from both turn-relative king squares is empty. -/
+theorem KingVsKingEndgameData.empty_of_ne_turnKing_of_ne_opponentKing
+    {state : GameState} (kk : KingVsKingEndgameData state) {square : Square}
+    (hTurn : square ≠ kk.turnKingSquare)
+    (hOpponent : square ≠ kk.opponentKingSquare) :
+    state.board.get square = none := by
+  apply kk.noNonKings
+  intro color
+  cases hColor : state.turn <;> cases color
+  · simpa only [KingVsKingEndgameData.turnKingSquare, hColor] using hTurn
+  · simpa only [KingVsKingEndgameData.opponentKingSquare, hColor, Color.other_white]
+      using hOpponent
+  · simpa only [KingVsKingEndgameData.opponentKingSquare, hColor, Color.other_black]
+      using hOpponent
+  · simpa only [KingVsKingEndgameData.turnKingSquare, hColor] using hTurn
+
+/-- The turn-relative king squares are not geometrically adjacent. -/
+theorem KingVsKingEndgameData.turnKingsSeparated
+    {state : GameState} (kk : KingVsKingEndgameData state) :
+    ¬ Square.adjacent kk.turnKingSquare kk.opponentKingSquare := by
+  cases hTurn : state.turn
+  · simpa only [KingVsKingEndgameData.turnKingSquare,
+      KingVsKingEndgameData.opponentKingSquare, hTurn, Color.other_white]
+      using kk.separatedKings
+  · intro hAdjacent
+    apply kk.separatedKings
+    rw [Square.adjacent_comm]
+    simpa only [KingVsKingEndgameData.turnKingSquare,
+      KingVsKingEndgameData.opponentKingSquare, hTurn, Color.other_black]
+      using hAdjacent
+
+end KingVsKingEndgameDataAPI
+
+section KingVsKingEndgameDataConstruction
+
+/--
+Combine located, separated king data with bare king material to obtain the
+detailed data for a king-versus-king endgame.
+-/
+def kingVsKingEndgameDataOfKingPairData
+    {game : GameState}
+    (kp : KingPairData game)
+    (material : IsKingVsKingMaterial game) :
+    KingVsKingEndgameData game where
+  kingSquare := kp.kingSquare
+  king := kp.king
+  noNonKings := by
+    intro square hNotKingSquare
+    match hGet : game.board.get square with
+    | none => rfl
+    | some piece =>
+        have hKind : piece.kind = .king :=
+          material.onlyKings square piece hGet
+        cases piece with
+        | mk color kind =>
+            change kind = .king at hKind
+            subst kind
+            have hSquare : square = kp.kingSquare color :=
+              kp.noOtherKings color square hGet
+            exact False.elim (hNotKingSquare color hSquare)
+  separatedKings := kp.separatedKings
+
+end KingVsKingEndgameDataConstruction
 
 section KingAdjacency
 
@@ -336,7 +472,7 @@ theorem king_does_not_attack_horizontalStep_of_rankDistance_gt_one
 
 end StepFunctions
 
-section KingVsKingPositionDataHasLegalMove
+section KingVsKingEndgameDataHasLegalMove
 
 /--
 The target square for the continuation move in a bare king-versus-king state.
@@ -345,30 +481,30 @@ If the kings are separated by file distance, we step the side-to-move king
 vertically.  Otherwise, separation must come from rank distance, so we step it
 horizontally.
 -/
-def kingMoveSquare (game : GameState) (kk : KingVsKingPositionData game) : Square :=
+def kingMoveSquare (game : GameState) (kk : KingVsKingEndgameData game) : Square :=
   if Square.fileDistance kk.turnKingSquare kk.opponentKingSquare > 1 then
     verticalStep kk.turnKingSquare
   else
     horizontalStep kk.turnKingSquare
 
-/-- The concrete king ply selected from `KingVsKingPositionData`. -/
-def kingMove (game : GameState) (kk : KingVsKingPositionData game) : Ply :=
+/-- The concrete king ply selected from `KingVsKingEndgameData`. -/
+def kingMove (game : GameState) (kk : KingVsKingEndgameData game) : Ply :=
   { src := kk.turnKingSquare
     dst := kingMoveSquare game kk
     promotion := none }
 
 /-- The two king squares are separated by file distance or by rank distance. -/
 theorem fileDistance_or_rankDistance_gt_one
-    {game : GameState} (kk : KingVsKingPositionData game) :
+    {game : GameState} (kk : KingVsKingEndgameData game) :
     Square.fileDistance kk.turnKingSquare kk.opponentKingSquare > 1 ∨
       Square.rankDistance kk.turnKingSquare kk.opponentKingSquare > 1 := by
   apply Engine.Geometry.file_or_rank_far_of_not_adjacentSquares
   intro hAdjacent
-  exact kk.separatedKings hAdjacent
+  exact kk.turnKingsSeparated hAdjacent
 
 /-- The selected target square is different from the side-to-move king square. -/
 theorem kingMoveSquare_ne_turnKingSquare
-    {game : GameState} (kk : KingVsKingPositionData game) :
+    {game : GameState} (kk : KingVsKingEndgameData game) :
     kingMoveSquare game kk ≠ kk.turnKingSquare := by
   unfold kingMoveSquare
   by_cases hFile : Square.fileDistance kk.turnKingSquare kk.opponentKingSquare > 1
@@ -399,7 +535,7 @@ theorem horizontalStep_ne_opponent_of_rankDistance_gt_one
 
 /-- The selected target square is different from the opponent king square. -/
 theorem kingMoveSquare_ne_opponentKingSquare
-    {game : GameState} (kk : KingVsKingPositionData game) :
+    {game : GameState} (kk : KingVsKingEndgameData game) :
     kingMoveSquare game kk ≠ kk.opponentKingSquare := by
   unfold kingMoveSquare
   by_cases hFile : Square.fileDistance kk.turnKingSquare kk.opponentKingSquare > 1
@@ -414,15 +550,15 @@ theorem kingMoveSquare_ne_opponentKingSquare
 
 /-- The selected target square is empty in a bare king-versus-king position. -/
 theorem kingMoveSquare_empty
-    {game : GameState} (kk : KingVsKingPositionData game) :
+    {game : GameState} (kk : KingVsKingEndgameData game) :
     game.board.get (kingMoveSquare game kk) = none := by
-  apply kk.noNonKings
-  · exact kingMoveSquare_ne_turnKingSquare kk
-  · exact kingMoveSquare_ne_opponentKingSquare kk
+  exact kk.empty_of_ne_turnKing_of_ne_opponentKing
+    (kingMoveSquare_ne_turnKingSquare kk)
+    (kingMoveSquare_ne_opponentKingSquare kk)
 
 /-- The selected target is an ordinary king-attacked square from the moving king. -/
 theorem kingAttacksSquare_kingMoveSquare
-    {game : GameState} (kk : KingVsKingPositionData game) :
+    {game : GameState} (kk : KingVsKingEndgameData game) :
     Movement.kingAttacksSquare kk.turnKingSquare (kingMoveSquare game kk) = true := by
   unfold kingMoveSquare
   by_cases hFile : Square.fileDistance kk.turnKingSquare kk.opponentKingSquare > 1
@@ -433,7 +569,7 @@ theorem kingAttacksSquare_kingMoveSquare
 
 /-- The opponent king does not attack the selected target square. -/
 theorem opponentKing_does_not_attack_kingMoveSquare
-    {game : GameState} (kk : KingVsKingPositionData game) :
+    {game : GameState} (kk : KingVsKingEndgameData game) :
     Movement.kingAttacksSquare kk.opponentKingSquare (kingMoveSquare game kk) = false := by
   unfold kingMoveSquare
   by_cases hFile : Square.fileDistance kk.turnKingSquare kk.opponentKingSquare > 1
@@ -452,7 +588,7 @@ theorem opponentKing_does_not_attack_kingMoveSquare
 
 /-- The selected king ply is pseudo-legal with ordinary effect. -/
 theorem validatePseudoLegalPly_kingMove_ok
-    {game : GameState} (kk : KingVsKingPositionData game) :
+    {game : GameState} (kk : KingVsKingEndgameData game) :
     validatePseudoLegalPly game.board (kingMove game kk) =
       Except.ok
         { ply := kingMove game kk
@@ -469,27 +605,27 @@ theorem validatePseudoLegalPly_kingMove_ok
 
 /-- The two named king squares are distinct. -/
 theorem turnKingSquare_ne_opponentKingSquare
-    {game : GameState} (kk : KingVsKingPositionData game) :
+    {game : GameState} (kk : KingVsKingEndgameData game) :
     kk.turnKingSquare ≠ kk.opponentKingSquare := by
   intro hEq
-  apply kk.separatedKings
+  apply kk.turnKingsSeparated
   rw [hEq]
   exact Square.adjacent_self kk.opponentKingSquare
 
 /-- The selected king ply has distinct source and target. -/
 theorem kingMove_src_ne_dst
-    {game : GameState} (kk : KingVsKingPositionData game) :
+    {game : GameState} (kk : KingVsKingEndgameData game) :
     (kingMove game kk).src ≠ (kingMove game kk).dst := by
   unfold kingMove
   exact fun hEq => kingMoveSquare_ne_turnKingSquare kk hEq.symm
 
 /-- The board obtained by executing the selected ordinary king ply. -/
-def kingMoveBoard (game : GameState) (kk : KingVsKingPositionData game) : Board :=
+def kingMoveBoard (game : GameState) (kk : KingVsKingEndgameData game) : Board :=
   game.board.applyPlyEffect (kingMove game kk) .ordinary
 
 /-- After the selected ordinary ply, the moving king occupies the target square. -/
 theorem kingMoveBoard_get_target
-    {game : GameState} (kk : KingVsKingPositionData game) :
+    {game : GameState} (kk : KingVsKingEndgameData game) :
     (kingMoveBoard game kk).get (kingMoveSquare game kk) =
       some { color := game.turn, kind := .king } := by
   unfold kingMoveBoard kingMove
@@ -498,7 +634,7 @@ theorem kingMoveBoard_get_target
 
 /-- After the selected ordinary ply, the source square is empty. -/
 theorem kingMoveBoard_get_source
-    {game : GameState} (kk : KingVsKingPositionData game) :
+    {game : GameState} (kk : KingVsKingEndgameData game) :
     (kingMoveBoard game kk).get kk.turnKingSquare = none := by
   unfold kingMoveBoard
   simpa only [kingMove] using
@@ -506,7 +642,7 @@ theorem kingMoveBoard_get_source
 
 /-- After the selected ordinary ply, the opponent king remains on its square. -/
 theorem kingMoveBoard_get_opponent
-    {game : GameState} (kk : KingVsKingPositionData game) :
+    {game : GameState} (kk : KingVsKingEndgameData game) :
     (kingMoveBoard game kk).get kk.opponentKingSquare =
       some { color := game.turn.other, kind := .king } := by
   have hSrc : kk.opponentKingSquare ≠ (kingMove game kk).src := by
@@ -524,7 +660,7 @@ Every square other than the selected target and the opponent king fails to
 contain an opponent attacker after the selected ordinary ply.
 -/
 theorem kingMoveBoard_no_opponent_attacker_at
-    {game : GameState} (kk : KingVsKingPositionData game)
+    {game : GameState} (kk : KingVsKingEndgameData game)
     {square : Square}
     (hTarget : square ≠ kingMoveSquare game kk)
     (hOpponent : square ≠ kk.opponentKingSquare) :
@@ -542,12 +678,13 @@ theorem kingMoveBoard_no_opponent_attacker_at
       unfold kingMoveBoard kingMove
       exact Board.get_applyPlyEffect_ordinary_other game.board hSource hTarget
     rw [hOther]
-    have hEmpty : game.board.get square = none := kk.noNonKings square hSource hOpponent
+    have hEmpty : game.board.get square = none :=
+      kk.empty_of_ne_turnKing_of_ne_opponentKing hSource hOpponent
     rw [hEmpty]
 
 /-- The selected target square is not attacked by the opponent after the king move. -/
 theorem kingMoveBoard_target_not_attacked
-    {game : GameState} (kk : KingVsKingPositionData game) :
+    {game : GameState} (kk : KingVsKingEndgameData game) :
     Movement.isSquareAttackedBy (kingMoveBoard game kk) game.turn.other
       (kingMoveSquare game kk) = false := by
   unfold Movement.isSquareAttackedBy
@@ -570,7 +707,7 @@ theorem kingMoveBoard_target_not_attacked
 
 /-- After the selected king move, the moving side's king is not in check. -/
 theorem kingMoveBoard_hasKingInCheck_eq_false
-    {game : GameState} (kk : KingVsKingPositionData game) :
+    {game : GameState} (kk : KingVsKingEndgameData game) :
     (kingMoveBoard game kk).hasKingInCheck game.turn = false := by
   unfold Board.hasKingInCheck
   match hAll :
@@ -595,7 +732,7 @@ theorem kingMoveBoard_hasKingInCheck_eq_false
 
 /-- The selected king move legally validates in a bare king-versus-king position. -/
 theorem validateLegalPly_kingMove_ok
-    {game : GameState} (kk : KingVsKingPositionData game) :
+    {game : GameState} (kk : KingVsKingEndgameData game) :
     ∃ legal : LegalPly,
       validateLegalPly game (kingMove game kk) = Except.ok legal := by
   let pseudo : PseudoLegalPly :=
@@ -619,40 +756,31 @@ theorem validateLegalPly_kingMove_ok
   rfl
 
 /-- Every game state with detailed king-versus-king data has a legal ply. -/
-theorem hasLegalPly_of_kingVsKingPositionData
+theorem hasLegalPly_of_kingVsKingEndgameData
     {game : GameState}
-    (kk : KingVsKingPositionData game) :
+    (kk : KingVsKingEndgameData game) :
     game.hasLegalPly := by
   rcases validateLegalPly_kingMove_ok kk with ⟨legal, hLegal⟩
   apply Reachability.hasLegalPly_of_exists_applyLegalPly_ok game
   exact ⟨kingMove game kk, legal.next,
     LegalPly.applyLegalPly_eq_next_of_validateLegalPly_ok hLegal⟩
 
-end KingVsKingPositionDataHasLegalMove
+end KingVsKingEndgameDataHasLegalMove
 
 section InitialKingPairData
 
-/-- The initial board has the white king on `e1`. -/
-theorem initial_turnKing :
-    GameState.initial.board.get whiteKingHome =
-      some { color := GameState.initial.turn, kind := .king } := by
-  native_decide
+/-- The initial board contains each king on its color-indexed home square. -/
+theorem initial_king (color : Color) :
+    GameState.initial.board.get (Movement.kingHomeSquare color) =
+      some { color, kind := .king } := by
+  cases color <;> native_decide
 
-/-- The initial board has the black king on `e8`. -/
-theorem initial_opponentKing :
-    GameState.initial.board.get blackKingHome =
-      some { color := GameState.initial.turn.other, kind := .king } := by
-  native_decide
-
-/-- No square other than `e1` or `e8` contains a king in the initial state. -/
-theorem initial_noOtherKings
-    (square : Square)
-    (hTurn : square ≠ whiteKingHome)
-    (hOpponent : square ≠ blackKingHome) :
-    GameState.initial.board.get square ≠
-        some { color := GameState.initial.turn, kind := .king } ∧
-      GameState.initial.board.get square ≠
-        some { color := GameState.initial.turn.other, kind := .king } := by
+/-- Every initial-board king occupies its color-indexed home square. -/
+theorem initial_kingSquare_eq_of_get
+    (color : Color) (square : Square)
+    (hKing : GameState.initial.board.get square =
+      some ({ color, kind := .king } : Piece)) :
+    square = Movement.kingHomeSquare color := by
   rcases square with ⟨⟨file, fileLt⟩, ⟨rank, rankLt⟩⟩
   have hFile :
       file = 0 ∨ file = 1 ∨ file = 2 ∨ file = 3 ∨
@@ -666,21 +794,21 @@ theorem initial_noOtherKings
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
   rcases hRank with
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-  simp [whiteKingHome, blackKingHome, sq] at hTurn hOpponent ⊢ <;>
-  first | contradiction | native_decide
+  cases color <;>
+    simp [Movement.kingHomeSquare] at hKing ⊢ <;>
+    first | contradiction | rfl
 
-/-- The initial king squares are geometrically separated. -/
+/-- The initial white and black king squares are geometrically separated. -/
 theorem initial_separatedKings :
-    ¬ Square.adjacent whiteKingHome blackKingHome := by
+    ¬ Square.adjacent
+      (Movement.kingHomeSquare .white) (Movement.kingHomeSquare .black) := by
   native_decide
 
 /-- The standard initial game state has located, unique, separated kings. -/
 def initial_kingPairData : KingPairData GameState.initial :=
-  { turnKingSquare := whiteKingHome
-    opponentKingSquare := blackKingHome
-    turnKing := initial_turnKing
-    opponentKing := initial_opponentKing
-    noOtherKings := initial_noOtherKings
+  { kingSquare := Movement.kingHomeSquare
+    king := initial_king
+    noOtherKings := initial_kingSquare_eq_of_get
     separatedKings := initial_separatedKings }
 
 end InitialKingPairData
@@ -730,20 +858,13 @@ theorem opponentKingSquare_ne_oneStep_src
     (kp : KingPairData game) :
     kp.opponentKingSquare ≠ step.src := by
   intro hEq
-  rcases LegalPly.exists_validateLegalPly_ok_of_applyLegalPly_ok step.certificate with
-    ⟨legal, hValidate, _hNext⟩
-  have hSource :
-      game.board.get step.src = some legal.pseudoLegal.piece :=
-    LegalPly.source_has_piece_of_validateLegalPly_ok hValidate
-  have hTurn :
-      legal.pseudoLegal.piece.color = game.turn :=
-    LegalPly.turn_eq_of_validateLegalPly_ok hValidate
+  have hSource := step.source_has_piece
   rw [← hEq, kp.opponentKing] at hSource
   injection hSource with hPiece
-  have hColor : game.turn.other = legal.pseudoLegal.piece.color :=
+  have hColor : game.turn.other = step.piece.color :=
     congrArg Piece.color hPiece
-  rw [hTurn] at hColor
-  cases hGameTurn : game.turn <;> simp [hGameTurn] at hColor
+  rw [step.piece_color] at hColor
+  cases hTurn : game.turn <;> simp [hTurn] at hColor
 
 /--
 The old opponent king cannot be the destination square of a legal ply from a
@@ -755,12 +876,7 @@ theorem opponentKingSquare_ne_oneStep_dst
     (kp : KingPairData game) :
     kp.opponentKingSquare ≠ step.dst := by
   intro hEq
-  rcases LegalPly.exists_validateLegalPly_ok_of_applyLegalPly_ok step.certificate with
-    ⟨legal, hValidate, _hNext⟩
-  have hNotKing :
-      game.board.get step.dst ≠
-        some ({ color := game.turn.other, kind := .king } : Piece) :=
-    LegalPly.target_not_king_of_validateLegalPly_ok hValidate game.turn.other
+  have hNotKing := step.target_not_king game.turn.other
   rw [← hEq, kp.opponentKing] at hNotKing
   exact hNotKing rfl
 
@@ -774,12 +890,7 @@ theorem turnKingSquare_ne_oneStep_dst
     (kp : KingPairData game) :
     kp.turnKingSquare ≠ step.dst := by
   intro hEq
-  rcases LegalPly.exists_validateLegalPly_ok_of_applyLegalPly_ok step.certificate with
-    ⟨legal, hValidate, _hNext⟩
-  have hNotKing :
-      game.board.get step.dst ≠
-        some ({ color := game.turn, kind := .king } : Piece) :=
-    LegalPly.target_not_king_of_validateLegalPly_ok hValidate game.turn
+  have hNotKing := step.target_not_king game.turn
   rw [← hEq, kp.turnKing] at hNotKing
   exact hNotKing rfl
 
@@ -795,55 +906,8 @@ theorem next_board_get_preserved_king_of_oneStep
     (hKing : game.board.get square = some ({ color := color, kind := .king } : Piece))
     (hSrc : square ≠ step.src)
     (hDst : square ≠ step.dst) :
-    next.board.get square = some ({ color := color, kind := .king } : Piece) := by
-  rcases LegalPly.exists_validateLegalPly_ok_of_applyLegalPly_ok step.certificate with
-    ⟨legal, hValidate, hNext⟩
-  have hPseudo := LegalPly.pseudoLegal_ok_of_validateLegalPly_ok hValidate
-  have hPly := PseudoLegalPly.ply_eq_of_validatePseudoLegalPly_ok hPseudo
-  have hSrcPseudo : square ≠ legal.pseudoLegal.ply.src := by
-    rw [hPly]
-    exact hSrc
-  have hDstPseudo : square ≠ legal.pseudoLegal.ply.dst := by
-    rw [hPly]
-    exact hDst
-  rw [← hNext]
-  rw [LegalPly.next_eq_nextState_of_validateLegalPly_ok hValidate]
-  unfold Legal.nextState
-  cases hEffect : legal.pseudoLegal.effect with
-  | ordinary =>
-      rw [Board.get_applyPlyEffect_ordinary_other game.board hSrcPseudo hDstPseudo]
-      exact hKing
-  | promotion kind =>
-      rw [Board.get_applyPlyEffect_promotion_other game.board kind hSrcPseudo hDstPseudo]
-      exact hKing
-  | enPassant capturedPawn =>
-      have hCaptured : square ≠ capturedPawn := by
-        intro hEq
-        have hNotKing :=
-          LegalPly.enPassant_capturedPawn_not_king_of_validateLegalPly_ok
-            hValidate hEffect color
-        rw [← hEq, hKing] at hNotKing
-        exact hNotKing rfl
-      rw [Board.get_applyPlyEffect_enPassant_other game.board hSrcPseudo hDstPseudo hCaptured]
-      exact hKing
-  | castle rookSrc rookDst =>
-      have hRookSrc : square ≠ rookSrc := by
-        intro hEq
-        have hNotKing :=
-          LegalPly.castle_rookSrc_not_king_of_validateLegalPly_ok
-            hValidate hEffect color
-        rw [← hEq, hKing] at hNotKing
-        exact hNotKing rfl
-      have hRookDst : square ≠ rookDst := by
-        intro hEq
-        have hNotKing :=
-          LegalPly.castle_rookDst_not_king_of_validateLegalPly_ok
-            hValidate hEffect color
-        rw [← hEq, hKing] at hNotKing
-        exact hNotKing rfl
-      rw [Board.get_applyPlyEffect_castle_other game.board
-        hSrcPseudo hDstPseudo hRookSrc hRookDst]
-      exact hKing
+    next.board.get square = some ({ color := color, kind := .king } : Piece) :=
+  step.preserves_king_off_endpoints hKing hSrc hDst
 
 /-- The computed next side-to-move king square really contains `next.turn`'s king. -/
 theorem next_turnKing_of_kingPairData_oneStep
@@ -865,25 +929,18 @@ theorem next_turnKing_of_kingPairData_oneStep
 
 /--
 If a one-step transition starts from the named side-to-move king square, then
-the pseudo-legal certificate records exactly that king as the moving piece.
+that king is the piece moved by the transition.
 -/
-theorem pseudoLegal_piece_eq_turnKing_of_oneStep_src_eq
+theorem piece_eq_turnKing_of_oneStep_src_eq
     {game next : GameState}
     (step : Reachability.OneStep game next)
     (kp : KingPairData game)
     (hSrc : step.src = kp.turnKingSquare) :
-    ∃ legal : LegalPly,
-      validateLegalPly game step.witnessPly = Except.ok legal ∧
-        legal.next = next ∧
-        legal.pseudoLegal.piece = { color := game.turn, kind := .king } := by
-  rcases LegalPly.exists_validateLegalPly_ok_of_applyLegalPly_ok step.certificate with
-    ⟨legal, hValidate, hNext⟩
-  have hSource :
-      game.board.get step.src = some legal.pseudoLegal.piece :=
-    LegalPly.source_has_piece_of_validateLegalPly_ok hValidate
+    step.piece = { color := game.turn, kind := .king } := by
+  have hSource := step.source_has_piece
   rw [hSrc, kp.turnKing] at hSource
   injection hSource with hPiece
-  exact ⟨legal, hValidate, hNext, hPiece.symm⟩
+  exact hPiece.symm
 
 /--
 If the named side-to-move king is the moving piece, then after the one-step
@@ -896,34 +953,22 @@ theorem next_board_get_dst_of_turnKing_oneStep
     (hSrc : step.src = kp.turnKingSquare) :
     next.board.get step.dst =
       some ({ color := game.turn, kind := .king } : Piece) := by
-  change step.witnessPly.src = kp.turnKingSquare at hSrc
-  rcases pseudoLegal_piece_eq_turnKing_of_oneStep_src_eq step kp hSrc with
-    ⟨legal, hValidate, hNext, hPiece⟩
-  have hPseudo := LegalPly.pseudoLegal_ok_of_validateLegalPly_ok hValidate
-  have hPly := PseudoLegalPly.ply_eq_of_validatePseudoLegalPly_ok hPseudo
-  have hKind : legal.pseudoLegal.piece.kind = .king := by
-    rw [hPiece]
-  have hEffectCases :=
-    Legal.effect_eq_ordinary_or_castle_of_validatePseudoLegalPly_ok_king hPseudo hKind
-  have hLegalNext :
-      legal.next.board.get step.witnessPly.dst =
-        some ({ color := game.turn, kind := .king } : Piece) := by
-    rw [LegalPly.next_eq_nextState_of_validateLegalPly_ok hValidate]
-    unfold Legal.nextState
-    rw [← hPly]
-    rcases hEffectCases with hOrdinary | ⟨rookSrc, rookDst, hCastle⟩
-    · rw [hOrdinary]
-      rw [Board.get_applyPlyEffect_ordinary_dst]
-      rw [hPly, hSrc, kp.turnKing]
-    · rw [hCastle]
-      have hDstNeRookDst : step.dst ≠ rookDst :=
-        Legal.dst_ne_rookDst_of_validatePseudoLegalPly_ok_castle hPseudo hCastle
-      have hDstNeRookDstPseudo : legal.pseudoLegal.ply.dst ≠ rookDst := by
-        rw [hPly]
-        exact hDstNeRookDst
-      rw [Board.get_applyPlyEffect_castle_kingDst game.board hDstNeRookDstPseudo]
-      rw [hPly, hSrc, kp.turnKing]
-  simpa only [hNext] using hLegalNext
+  have hPiece := piece_eq_turnKing_of_oneStep_src_eq step kp hSrc
+  have hDst := step.next_dst
+  rw [hPiece] at hDst
+  cases hEffect : step.plyEffect with
+  | ordinary =>
+      simpa only [hEffect] using hDst
+  | promotion kind =>
+      have hPawn := step.promotion_piece hEffect
+      rw [hPiece] at hPawn
+      cases hPawn
+  | enPassant capturedPawn =>
+      have hPawn := step.enPassant_piece hEffect
+      rw [hPiece] at hPawn
+      cases hPawn
+  | castle rookSrc rookDst =>
+      simpa only [hEffect] using hDst
 
 /-- The computed next opponent king square really contains `next.turn.other`'s king. -/
 theorem next_opponentKing_of_kingPairData_oneStep
@@ -949,52 +994,436 @@ theorem next_opponentKing_of_kingPairData_oneStep
     rw [hTurn]
     simpa only [Color.other_other] using hPreserved
 
+/--
+The computed king squares contain every king on the board after one legal
+step; no additional king of either color can appear.
+-/
+theorem next_noOtherKings_of_kingPairData_oneStep
+    {game next : GameState}
+    (step : Reachability.OneStep game next)
+    (kp : KingPairData game) :
+    ∀ square : Square,
+      square ≠ nextTurnKingSquareOfOneStep step kp →
+      square ≠ nextOpponentKingSquareOfOneStep step kp →
+      next.board.get square ≠
+          some ({ color := next.turn, kind := .king } : Piece) ∧
+        next.board.get square ≠
+          some ({ color := next.turn.other, kind := .king } : Piece) := by
+  intro square hTurnSquare hOpponentSquare
+  constructor
+  · intro hKing
+    rcases step.next_king_origin hKing with hMoved | hUnchanged
+    · have hColor := congrArg Piece.color hMoved.2
+      rw [step.piece_color, step.next_turn] at hColor
+      cases hGameTurn : game.turn <;> simp [hGameTurn] at hColor
+    · have hOldKing := hUnchanged.2.2
+      rw [step.next_turn] at hOldKing
+      have hSquare := kp.opponentKingSquare_eq_of_get hOldKing
+      apply hTurnSquare
+      simpa only [nextTurnKingSquareOfOneStep] using hSquare
+  · intro hKing
+    rcases step.next_king_origin hKing with hMoved | hUnchanged
+    · have hSource := step.source_has_piece
+      rw [hMoved.2, step.next_turn] at hSource
+      simp only [Color.other_other] at hSource
+      have hSrc := kp.turnKingSquare_eq_of_get hSource
+      apply hOpponentSquare
+      simp only [nextOpponentKingSquareOfOneStep, hSrc, ↓reduceIte]
+      exact hMoved.1
+    · have hOldKing := hUnchanged.2.2
+      rw [step.next_turn] at hOldKing
+      simp only [Color.other_other] at hOldKing
+      have hSquare := kp.turnKingSquare_eq_of_get hOldKing
+      have hSrc : step.src ≠ kp.turnKingSquare := by
+        intro hEq
+        exact hUnchanged.1 (hSquare.trans hEq.symm)
+      apply hOpponentSquare
+      simp only [nextOpponentKingSquareOfOneStep, hSrc, ↓reduceIte]
+      exact hSquare
+
+/-- The two computed next-state king squares remain geometrically separated. -/
+theorem next_separatedKings_of_kingPairData_oneStep
+    {game next : GameState}
+    (step : Reachability.OneStep game next)
+    (kp : KingPairData game) :
+    ¬ Square.adjacent
+      (nextTurnKingSquareOfOneStep step kp)
+      (nextOpponentKingSquareOfOneStep step kp) :=
+  step.next_kingSquares_not_adjacent
+    (next_turnKing_of_kingPairData_oneStep step kp)
+    (next_opponentKing_of_kingPairData_oneStep step kp)
+    (next_noOtherKings_of_kingPairData_oneStep step kp)
+
+/-- The color-indexed king square after one legal step. -/
+def nextKingSquareOfOneStep
+    {game next : GameState}
+    (step : Reachability.OneStep game next)
+    (kp : KingPairData game)
+    (color : Color) : Square :=
+  if color = next.turn then
+    nextTurnKingSquareOfOneStep step kp
+  else
+    nextOpponentKingSquareOfOneStep step kp
+
+/-- Each computed color-indexed next king square contains its king. -/
+theorem next_king_of_kingPairData_oneStep
+    {game next : GameState}
+    (step : Reachability.OneStep game next)
+    (kp : KingPairData game)
+    (color : Color) :
+    next.board.get (nextKingSquareOfOneStep step kp color) =
+      some { color, kind := .king } := by
+  have hTurnKing := next_turnKing_of_kingPairData_oneStep step kp
+  have hOpponentKing := next_opponentKing_of_kingPairData_oneStep step kp
+  cases color <;> cases hTurn : next.turn
+  · simpa [nextKingSquareOfOneStep, hTurn] using hTurnKing
+  · simpa [nextKingSquareOfOneStep, hTurn] using hOpponentKing
+  · simpa [nextKingSquareOfOneStep, hTurn] using hOpponentKing
+  · simpa [nextKingSquareOfOneStep, hTurn] using hTurnKing
+
+/-- Every next-board king occupies its computed color-indexed square. -/
+theorem next_kingSquare_eq_of_kingPairData_oneStep
+    {game next : GameState}
+    (step : Reachability.OneStep game next)
+    (kp : KingPairData game)
+    (color : Color) (square : Square)
+    (hKing : next.board.get square =
+      some ({ color, kind := .king } : Piece)) :
+    square = nextKingSquareOfOneStep step kp color := by
+  have hTurnKing := next_turnKing_of_kingPairData_oneStep step kp
+  have hOpponentKing := next_opponentKing_of_kingPairData_oneStep step kp
+  have hNamed :
+      square = nextTurnKingSquareOfOneStep step kp ∨
+        square = nextOpponentKingSquareOfOneStep step kp := by
+    by_cases hTurnSquare : square = nextTurnKingSquareOfOneStep step kp
+    · exact Or.inl hTurnSquare
+    · by_cases hOpponentSquare : square = nextOpponentKingSquareOfOneStep step kp
+      · exact Or.inr hOpponentSquare
+      · have hNoOther :=
+          next_noOtherKings_of_kingPairData_oneStep step kp square
+            hTurnSquare hOpponentSquare
+        cases hColor : color <;> cases hNextTurn : next.turn
+        · exact False.elim (hNoOther.1 (by simpa [hColor, hNextTurn] using hKing))
+        · exact False.elim (hNoOther.2 (by simpa [hColor, hNextTurn] using hKing))
+        · exact False.elim (hNoOther.2 (by simpa [hColor, hNextTurn] using hKing))
+        · exact False.elim (hNoOther.1 (by simpa [hColor, hNextTurn] using hKing))
+  rcases hNamed with hTurnSquare | hOpponentSquare
+  · have hAtTurn := hKing
+    rw [hTurnSquare, hTurnKing] at hAtTurn
+    injection hAtTurn with hPiece
+    have hColor : color = next.turn := (congrArg Piece.color hPiece).symm
+    subst color
+    simp [nextKingSquareOfOneStep]
+    exact hTurnSquare
+  · have hAtOpponent := hKing
+    rw [hOpponentSquare, hOpponentKing] at hAtOpponent
+    injection hAtOpponent with hPiece
+    have hColor : color = next.turn.other := (congrArg Piece.color hPiece).symm
+    subst color
+    have hNe : next.turn.other ≠ next.turn := by
+      cases next.turn <;> decide
+    simp [nextKingSquareOfOneStep, hNe]
+    exact hOpponentSquare
+
+/-- The computed white and black next king squares remain separated. -/
+theorem next_colorKingSquares_separated_of_kingPairData_oneStep
+    {game next : GameState}
+    (step : Reachability.OneStep game next)
+    (kp : KingPairData game) :
+    ¬ Square.adjacent
+      (nextKingSquareOfOneStep step kp .white)
+      (nextKingSquareOfOneStep step kp .black) := by
+  have hSeparated := next_separatedKings_of_kingPairData_oneStep step kp
+  cases hTurn : next.turn
+  · simpa [nextKingSquareOfOneStep, hTurn] using hSeparated
+  · intro hAdjacent
+    apply hSeparated
+    rw [Square.adjacent_comm]
+    simpa [nextKingSquareOfOneStep, hTurn] using hAdjacent
+
+/-- Transport located, unique, separated king data across one legal step. -/
+def nextKingPairDataOfOneStep
+    {game next : GameState}
+    (step : Reachability.OneStep game next)
+    (kp : KingPairData game) :
+    KingPairData next :=
+  { kingSquare := nextKingSquareOfOneStep step kp
+    king := next_king_of_kingPairData_oneStep step kp
+    noOtherKings := next_kingSquare_eq_of_kingPairData_oneStep step kp
+    separatedKings := next_colorKingSquares_separated_of_kingPairData_oneStep step kp }
+
 end KingPairDataOneStep
 
+section KingPairDataReachablePath
 
+/-- Transport king-pair data along an explicit finite path of legal steps. -/
+def KingPairData.transportAlong
+    {game final : GameState}
+    (kp : KingPairData game)
+    (path : Reachability.ReachablePath game final) :
+    KingPairData final :=
+  match path with
+  | .refl _ => kp
+  | .cons initialPath step =>
+      nextKingPairDataOfOneStep step (kp.transportAlong initialPath)
 
-/-- The empty board with the two kings placed on their classical home squares. -/
-def canonicalKingVsKingBoard : Board :=
-  (Board.empty.set whiteKingHome (some { color := .white, kind := .king })).set
-    blackKingHome
-    (some { color := .black, kind := .king })
+/-- Transporting king-pair data along the empty path returns the original data. -/
+@[simp]
+theorem KingPairData.transportAlong_refl
+    {game : GameState} (kp : KingPairData game) :
+    kp.transportAlong (.refl game) = kp :=
+  rfl
+
+/-- Transport along an appended step is one-step transport after prefix transport. -/
+@[simp]
+theorem KingPairData.transportAlong_cons
+    {game middle final : GameState}
+    (kp : KingPairData game)
+    (initialPath : Reachability.ReachablePath game middle)
+    (step : Reachability.OneStep middle final) :
+    kp.transportAlong (.cons initialPath step) =
+      nextKingPairDataOfOneStep step (kp.transportAlong initialPath) :=
+  rfl
+
+end KingPairDataReachablePath
+
+section KingPairDataFromInitial
+
+/-- Every state reached by an explicit legal path from the initial state has king-pair data. -/
+def kingPairDataOfReachablePathFromInitial
+    {final : GameState}
+    (path : Reachability.ReachablePath GameState.initial final) :
+    KingPairData final :=
+  initial_kingPairData.transportAlong path
+
+/-- The empty initial path recovers the canonical initial king-pair data. -/
+@[simp]
+theorem kingPairDataOfReachablePathFromInitial_refl :
+    kingPairDataOfReachablePathFromInitial (.refl GameState.initial) =
+      initial_kingPairData :=
+  rfl
+
+end KingPairDataFromInitial
+
+section EndgameDataFromClass
 
 /--
-The basic king-versus-king reference position: white king on `e1`, black king
-on `e8`, and White to play.
+A semantic king-versus-king endgame class propositionally contains detailed
+king-versus-king data.
 
-This is only a concrete `GameState`.  We do not yet claim it is reachable from
-the initial position; that is a later reachability theorem.
+This theorem remains choice-free: the propositional reachability witness is
+eliminated only into `Nonempty`, which is itself a proposition.
 -/
-def canonicalKingVsKing : GameState :=
-  { board := canonicalKingVsKingBoard
-    turn := .white
-    castlingRights := CastlingRights.empty
-    enPassantTarget := none }
+theorem nonempty_kingVsKingEndgameData
+    (game : GameState)
+    [endgame : IsKingVsKingEndgame game] :
+    Nonempty (KingVsKingEndgameData game) := by
+  rcases endgame.reachableFromInitial with ⟨path⟩
+  exact ⟨kingVsKingEndgameDataOfKingPairData
+    (kingPairDataOfReachablePathFromInitial path)
+    endgame.toIsKingVsKingMaterial⟩
 
-/-- The canonical king-versus-king board has exactly one white king. -/
-theorem canonicalKingVsKing_whiteKing :
-    canonicalKingVsKing.board.pieceCount .white .king = 1 := by
-  native_decide
+/--
+Extract detailed data from a semantic king-versus-king endgame.
 
-/-- The canonical king-versus-king board has exactly one black king. -/
-theorem canonicalKingVsKing_blackKing :
-    canonicalKingVsKing.board.pieceCount .black .king = 1 := by
-  native_decide
-
-/-- The canonical king-versus-king board has no non-king pieces. -/
-theorem canonicalKingVsKing_other
-    (color : Color) (kind : PieceKind)
-    (hKind : kind ≠ PieceKind.king) :
-    canonicalKingVsKing.board.pieceCount color kind = 0 := by
-  cases color <;> cases kind <;> first | contradiction | native_decide
-
-/-!
-The canonical position is intentionally not registered as a
-`KingVsKingEndgame` instance yet.  The material proof is routine, but the
-current file is keeping the canonical example separate from the structural
-endgame interface until the next proof layer is in place.
+This definition is noncomputable because `ReachableFromInitial` hides its
+concrete path inside `Nonempty`; `Classical.choice` selects that path-derived
+data.
 -/
+noncomputable def kingVsKingEndgameDataOfEndgame
+    (game : GameState)
+    [IsKingVsKingEndgame game] :
+    KingVsKingEndgameData game :=
+  Classical.choice (nonempty_kingVsKingEndgameData game)
+
+end EndgameDataFromClass
+
+
+section KingVsKingContinuation
+
+/-- Every reachable king-versus-king endgame position has a legal ply. -/
+theorem hasLegalPly_of_isKingVsKingEndgame (game : GameState)
+    [IsKingVsKingEndgame game] :
+    game.hasLegalPly := by
+  rcases nonempty_kingVsKingEndgameData game with ⟨data⟩
+  exact hasLegalPly_of_kingVsKingEndgameData data
+
+end KingVsKingContinuation
+
+section EndgameReachability
+
+/-- A legal step from a board containing only kings must have ordinary effect. -/
+theorem oneStep_effect_eq_ordinary_of_onlyKings
+    {game next : GameState}
+    (step : Reachability.OneStep game next)
+    (onlyKings : ∀ square piece,
+      game.board.get square = some piece → piece.kind = .king) :
+    step.plyEffect = .ordinary := by
+  have hMovedKing : step.pieceKind = .king :=
+    onlyKings step.src step.piece step.source_has_piece
+  cases hEffect : step.plyEffect with
+  | ordinary => rfl
+  | promotion kind =>
+      have hPawn := step.promotion_pieceKind hEffect
+      rw [hMovedKing] at hPawn
+      contradiction
+  | enPassant capturedPawn =>
+      have hPawn := step.enPassant_pieceKind hEffect
+      rw [hMovedKing] at hPawn
+      contradiction
+  | castle rookSrc rookDst =>
+      rcases step.castling_shape hEffect with
+        ⟨_side, _hKingSrc, _hKingDst, _hRookSrc, _hRookDst, hRook, _hPath⟩
+      have hRookKind := onlyKings rookSrc
+        ({ color := step.color, kind := .rook } : Piece) hRook
+      contradiction
+
+/-- A legal step preserves the property that every occupied square contains a king. -/
+theorem onlyKings_of_oneStep
+    {game next : GameState}
+    (step : Reachability.OneStep game next)
+    (onlyKings : ∀ square piece,
+      game.board.get square = some piece → piece.kind = .king) :
+    ∀ square piece,
+      next.board.get square = some piece → piece.kind = .king := by
+  have hOrdinary := oneStep_effect_eq_ordinary_of_onlyKings step onlyKings
+  intro square piece hPiece
+  by_cases hDst : square = step.dst
+  · subst square
+    have hNextDst := step.next_dst
+    rw [hOrdinary] at hNextDst
+    rw [hNextDst] at hPiece
+    injection hPiece with hPieceEq
+    rw [← hPieceEq]
+    exact onlyKings step.src step.piece step.source_has_piece
+  · by_cases hSrc : square = step.src
+    · subst square
+      rw [step.next_src_empty] at hPiece
+      contradiction
+    · have hUnchanged := step.ordinary_unaffected_square hOrdinary hSrc hDst
+      apply onlyKings square piece
+      rw [hUnchanged]
+      exact hPiece
+
+/-- An explicit reachable path preserves the property that every piece is a king. -/
+theorem onlyKings_of_reachablePath
+    {game next : GameState}
+    (path : Reachability.ReachablePath game next)
+    (onlyKings : ∀ square piece,
+      game.board.get square = some piece → piece.kind = .king) :
+    ∀ square piece,
+      next.board.get square = some piece → piece.kind = .king := by
+  induction path with
+  | refl => exact onlyKings
+  | cons path step ih => exact onlyKings_of_oneStep step ih
+
+/-- Finite reachability preserves the property that every piece is a king. -/
+theorem onlyKings_of_reachable
+    {game next : GameState}
+    (hReach : Reachability.Reachable game next)
+    (onlyKings : ∀ square piece,
+      game.board.get square = some piece → piece.kind = .king) :
+    ∀ square piece,
+      next.board.get square = some piece → piece.kind = .king := by
+  rcases hReach with ⟨path⟩
+  exact onlyKings_of_reachablePath path onlyKings
+
+/-- King-versus-king material is preserved in every reachable future state. -/
+theorem isKingVsKingMaterial_of_reachable
+    (game : GameState)
+    [endgame : IsKingVsKingEndgame game]
+    {next : GameState}
+    (hReach : Reachability.Reachable game next) :
+    IsKingVsKingMaterial next := by
+  have hInitialNext : Reachability.Reachable GameState.initial next :=
+    Reachability.reachable_trans endgame.reachableFromInitial hReach
+  rcases hInitialNext with ⟨initialPath⟩
+  let kp : KingPairData next :=
+    kingPairDataOfReachablePathFromInitial initialPath
+  exact
+    { uniqueKing := fun color =>
+        ⟨kp.kingSquare color, kp.king color,
+          fun otherSquare hKing => kp.noOtherKings color otherSquare hKing⟩
+      onlyKings := onlyKings_of_reachable hReach endgame.onlyKings }
+
+/-- Every state reachable from a king-versus-king endgame is again such an endgame. -/
+theorem isKingVsKingEndgame_of_reachable
+    (game : GameState)
+    [endgame : IsKingVsKingEndgame game]
+    {next : GameState}
+    (hReach : Reachability.Reachable game next) :
+    IsKingVsKingEndgame next where
+  toIsKingVsKingMaterial :=
+    isKingVsKingMaterial_of_reachable game hReach
+  reachableFromInitial :=
+    Reachability.reachable_trans endgame.reachableFromInitial hReach
+
+end EndgameReachability
+
+section KingVsKingCannotCheckmate
+
+/-- Both colors always have a legal continuation from a king-versus-king endgame. -/
+theorem bothColorsCanAlwaysMove_of_isKingVsKingEndgame
+    (game : GameState)
+    [IsKingVsKingEndgame game] :
+    game.BothColorsCanAlwaysMove := by
+  intro next hReach
+  letI : IsKingVsKingEndgame next :=
+    isKingVsKingEndgame_of_reachable game hReach
+  exact hasLegalPly_of_isKingVsKingEndgame next
+
+/-- Neither color can checkmate from a king-versus-king endgame. -/
+theorem neitherColorCanCheckmate_of_isKingVsKingEndgame
+    (game : GameState)
+    [IsKingVsKingEndgame game] :
+    game.NeitherColorCanCheckmate :=
+  neitherColorCanCheckmate_of_bothColorsCanAlwaysMove
+    (bothColorsCanAlwaysMove_of_isKingVsKingEndgame game)
+
+end KingVsKingCannotCheckmate
+
+-- /-- The empty board with the two kings placed on their classical home squares. -/
+-- def canonicalKingVsKingBoard : Board :=
+--   (Board.empty.set whiteKingHome (some { color := .white, kind := .king })).set
+--     blackKingHome
+--     (some { color := .black, kind := .king })
+
+-- /--
+-- The basic king-versus-king reference position: white king on `e1`, black king
+-- on `e8`, and White to play.
+
+-- This is only a concrete `GameState`.  We do not yet claim it is reachable from
+-- the initial position; that is a later reachability theorem.
+-- -/
+-- def canonicalKingVsKing : GameState :=
+--   { board := canonicalKingVsKingBoard
+--     turn := .white
+--     castlingRights := CastlingRights.empty
+--     enPassantTarget := none }
+
+-- /-- The canonical king-versus-king board has exactly one white king. -/
+-- theorem canonicalKingVsKing_whiteKing :
+--     canonicalKingVsKing.board.pieceCount .white .king = 1 := by
+--   native_decide
+
+-- /-- The canonical king-versus-king board has exactly one black king. -/
+-- theorem canonicalKingVsKing_blackKing :
+--     canonicalKingVsKing.board.pieceCount .black .king = 1 := by
+--   native_decide
+
+-- /-- The canonical king-versus-king board has no non-king pieces. -/
+-- theorem canonicalKingVsKing_other
+--     (color : Color) (kind : PieceKind)
+--     (hKind : kind ≠ PieceKind.king) :
+--     canonicalKingVsKing.board.pieceCount color kind = 0 := by
+--   cases color <;> cases kind <;> first | contradiction | native_decide
+
+-- /-!
+-- The canonical position is intentionally not registered as a
+-- `KingVsKingMaterial` instance yet.  The material proof is routine, but the
+-- current file is keeping the canonical example separate from the structural
+-- endgame interface until the next proof layer is in place.
+-- -/
 
 end KingVsKing
 
@@ -1003,5 +1432,3 @@ end Endgames
 end Theory
 
 end Chess
-
-

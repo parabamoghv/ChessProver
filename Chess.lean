@@ -13,6 +13,7 @@ import Chess.Theory.Engine.PseudoLegal
 import Chess.Theory.Engine.Legal
 import Chess.Theory.Engine.Game
 import Chess.Theory.Engine.Geometry
+import Chess.Theory.OneStep
 import Chess.Theory.Reachability
 import Chess.Theory.Pieces.King
 import Chess.Theory.Endgames.KingVsKing

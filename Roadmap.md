@@ -33,6 +33,7 @@ Chess/
     CLI.lean
 
   Theory/
+    OneStep.lean
     Reachability.lean
 
     Engine/
@@ -718,6 +719,8 @@ Once the engine API is stable, develop higher-level theory.
 
 ### Reachability Theory
 
+Atomic legal transition theory lives in `Chess/Theory/OneStep.lean`.
+Finite path and strategy theory lives in `Chess/Theory/Reachability.lean`.
 Reachability is witness-carrying before it is propositionally wrapped:
 
 ```lean
@@ -804,25 +807,35 @@ mate/draw outcomes.
 
 Current King-vs-King milestones:
 
-- [x] `KingVsKingEndgame`: material-only class saying every square is empty or
-  contains one of the two relevant kings;
-- [x] `KingPairData`: located, unique, geometrically separated turn and opponent
-  kings;
-- [x] `KingVsKingPositionData`: `KingPairData` plus the absence of all other
+- [x] `IsKingVsKingMaterial`: exactly one king of each color and no non-king
   pieces;
+- [x] `IsKingVsKingEndgame`: material plus propositional reachability from the
+  initial state;
+- [x] `KingPairData`: a color-indexed king-square function, uniqueness for each
+  color, and geometric white/black separation;
+- [x] `KingVsKingEndgameData`: a color-indexed king-square function,
+  white/black separation, and emptiness away from both king squares;
 - [x] vertical and horizontal safe-step geometry for separated kings;
-- [x] every `KingVsKingPositionData` state has a validated legal king ply and
+- [x] every `KingVsKingEndgameData` state has a validated legal king ply and
   therefore `hasLegalPly = true`;
 - [x] the initial game state has `KingPairData`;
 - [x] after a `OneStep`, computed turn/opponent king squares contain the
   correctly colored kings in the next state;
-- [ ] prove uniqueness and separation for those computed squares, yielding
+- [x] prove uniqueness and separation for those computed squares, yielding
   `KingPairData next` from `KingPairData game` and `OneStep game next`;
-- [ ] lift one-step preservation along `ReachablePath`;
-- [ ] combine reachable `KingPairData` with `KingVsKingEndgame` to construct
-  `KingVsKingPositionData`;
-- [ ] conclude that every reachable King-vs-King state can continue and hence
-  neither side can checkmate.
+- [x] lift one-step preservation constructively along `ReachablePath`;
+- [x] construct `KingPairData` for every explicit path from
+  `GameState.initial`;
+- [x] combine reachable `KingPairData` with `IsKingVsKingMaterial` to construct
+  `KingVsKingEndgameData`;
+- [x] derive `Nonempty (KingVsKingEndgameData game)` from
+  `IsKingVsKingEndgame game` without choice, with a separate noncomputable
+  extractor when concrete data is required;
+- [x] conclude that every state carrying `IsKingVsKingEndgame` has a legal ply;
+- [x] preserve king-only material and `IsKingVsKingEndgame` through reachable
+  future states;
+- [x] conclude formally that both colors can always continue and neither side
+  can checkmate.
 
 ## Documentation Split
 

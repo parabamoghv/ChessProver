@@ -7,52 +7,64 @@ reachable-position data.
 
 ## King Versus King Strategy
 
-The king-versus-king development is organized in three layers.
+The king-versus-king development is organized in four layers.
 
-1. `KingVsKingEndgame`
+1. `IsKingVsKingMaterial`
 
-   This is the material-only class.  It says every square is either empty, the
-   side-to-move king, or the opponent king.  It does not assert reachability,
-   uniqueness of kings, or king separation.
+   This material-only class says there is exactly one king of each color and
+   that every occupied square contains a king.
 
-2. `KingPairData`
+2. `IsKingVsKingEndgame`
 
-   This is the general king invariant.  It records the side-to-move king
-   square, the opponent king square, uniqueness of those kings, and geometric
-   separation.  This should be true at the initial state and should be
-   preserved along reachable paths by legal `OneStep`s.
+   This proposition-valued class extends `IsKingVsKingMaterial` with
+   `ReachableFromInitial`. It states the semantic endgame condition without
+   choosing a concrete reachability witness.
 
-3. `KingVsKingPositionData`
+3. `KingPairData`
 
-   This is the detailed bare-kings workhorse.  It contains the located,
-   separated kings and proves every non-king square is empty.  The intended
-   construction is:
+   This is the general king invariant. It assigns each color a unique king
+   square and records geometric separation between the white and black kings.
+   Turn-relative king squares are derived views. This data is true initially
+   and preserved along reachable paths by legal `OneStep`s.
+
+4. `KingVsKingEndgameData`
+
+   This is the detailed bare-kings workhorse. It assigns a square to each
+   color, proves those squares contain the corresponding kings, records
+   white/black separation, and proves every other square is empty.
+   Turn-relative king squares are derived views. The intended construction is:
 
    - use `KingPairData` from reachability to obtain king locations and
      separation;
-   - use `KingVsKingEndgame` to rule out all non-king pieces;
-   - combine them into `KingVsKingPositionData`.
+   - use `IsKingVsKingMaterial` to rule out all non-king pieces;
+   - combine them constructively into `KingVsKingEndgameData`.
 
-The continuation theorem is now proved from `KingVsKingPositionData`. If the
+The continuation theorem is now proved from `KingVsKingEndgameData`. If the
 kings are separated by file distance, the construction moves the side-to-move
 king vertically. Otherwise, rank separation supplies a safe horizontal move.
 The resulting ply is proved pseudo-legal, legal, and sufficient to establish
 `game.hasLegalPly = true`.
 
-The initial state has `KingPairData`. For a legal `OneStep game next`, the
-development also computes the two king squares in `next` and proves that each
-contains the correctly colored king. The next preservation work is to prove
-uniqueness and separation for these computed squares, completing a
-`KingPairData next` value.
+The initial state has `KingPairData`. This data is preserved across every legal
+`OneStep` and transported constructively along an explicit `ReachablePath`.
 
-The remaining main composition is:
+The established constructive composition is:
 
 ```lean
-Reachability.ReachableFromInitial state →
-KingVsKingEndgame state →
-KingVsKingPositionData state
+Reachability.ReachablePath GameState.initial state →
+IsKingVsKingMaterial state →
+KingVsKingEndgameData state
 ```
 
-After one-step `KingPairData` preservation is lifted along reachable paths,
-this composition and the established bare-kings continuation theorem will give
-a legal ply for every reachable king-versus-king endgame state.
+At the proposition-only class level, this gives the choice-free conclusion
+`Nonempty (KingVsKingEndgameData state)`. A separate noncomputable definition
+uses `Classical.choice` when an actual data value is required. The final
+continuation theorem avoids choice by eliminating `Nonempty` directly into the
+proposition that the endgame state has a legal ply.
+
+King-only occupancy is preserved first across one legal step and then along
+finite reachable paths. Combined with transported `KingPairData` and
+transitivity of initial reachability, this proves that every state reachable
+from an `IsKingVsKingEndgame` state is itself an `IsKingVsKingEndgame`.
+Consequently both colors always have a legal continuation in every reachable
+future state, and neither color can checkmate from a king-versus-king endgame.

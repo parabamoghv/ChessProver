@@ -142,10 +142,10 @@ theorem scholarsMate_final_isCheckmate :
 
 /-- The penultimate Scholar's Mate state has concrete mating-sequence data. -/
 def scholarsMate_penultimate_mateSequence :
-    Reachability.MateSequence scholarsMatePenultimate :=
-  Reachability.mateSequence_of_oneStep
+    MateSequence scholarsMatePenultimate :=
+  mateSequence_of_oneStep
     (Reachability.OneStep.of_applyLegalPly_ok scholarsMate_apply_h5f7_ok)
-    (Reachability.getsMatedSequence_of_checkmate scholarsMate_final_isCheckmate)
+    (getsMatedSequence_of_checkmate scholarsMate_final_isCheckmate)
 
 /-- The final result of the Scholar's Mate test line. -/
 def scholarsMateResult? : Except GameError (Option GameResult) :=
