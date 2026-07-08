@@ -22,7 +22,7 @@ Chess/
   Engine/
     Geometry.lean
     Piece.lean
-    Board.lean
+    ChessBoard.lean
     Ply.lean
     Execution.lean
     Movement.lean
@@ -64,14 +64,14 @@ scripts/
 The intended dependency flow is:
 
 ```text
-Geometry -> Piece -> Board -> Ply -> Execution -> Movement -> PseudoLegal
-                   Board + Piece -> GameState
+Geometry -> Piece -> ChessBoard -> Ply -> Execution -> Movement -> PseudoLegal
+                   ChessBoard + Piece -> GameState
                    PseudoLegal + GameState -> Legal -> Game -> CLI
 ```
 
 Conceptually:
 
-- `Geometry.lean`, `Piece.lean`, and `Board.lean` define the static data layer;
+- `Geometry.lean`, `Piece.lean`, and `ChessBoard.lean` define the static data layer;
 - `Ply.lean` defines raw ply data and interpreted ply effects;
 - `Execution.lean` defines deterministic board updates from interpreted effects;
 - `Movement.lean` defines reusable movement, attack-shape, pawn-march,
@@ -88,7 +88,7 @@ Important split:
 
 ```text
 validatePseudoLegalPly :
-  Board → Ply → Except PseudoLegalPlyError PseudoLegalPly
+  ChessBoard → Ply → Except PseudoLegalPlyError PseudoLegalPly
 
 validateLegalPly :
   GameState → Ply → Except LegalPlyError LegalPly
@@ -110,7 +110,7 @@ Consequences:
 The engine should separate board representation, ply execution, ply
 validation, game state, attack detection, and game termination.
 
-### Geometry and Board
+### Geometry and ChessBoard
 
 Use bounded board coordinates from the beginning:
 
@@ -125,13 +125,13 @@ structure Square where
 The board is a concrete sixty-four-cell vector:
 
 ```lean
-structure Board where
+structure ChessBoard where
   cells : Vector (Option Piece) 64
 ```
 
 The cell order follows FEN board order: `a8`, `b8`, ..., `h8`, then rank by
 rank down to `h1`. Public board operations remain square-based through
-`Board.get`, `Board.set`, `Board.remove`, and `Board.movePiece`.
+`ChessBoard.get`, `ChessBoard.set`, `ChessBoard.remove`, and `ChessBoard.movePiece`.
 
 Initially the engine used a function-valued board, `Square -> Option Piece`.
 That made the player slow after repeated moves because played boards accumulated
@@ -141,7 +141,7 @@ Since every square has exactly one vector cell, duplicate-square errors are
 impossible by construction. This removes a major source of proof noise from the
 prototype.
 
-At this stage, `Board` does not need many setup rules. The more important idea
+At this stage, `ChessBoard` does not need many setup rules. The more important idea
 is that boards become chess-relevant when they arise from legal play. Long-term,
 the central predicate should be reachability from the initial game state by
 legal plies.
@@ -150,7 +150,7 @@ Suggested board names:
 
 - [x] `BoardIndex := Fin 8`: a bounded coordinate;
 - [x] `Square`: a file and rank;
-- [x] `Board`: a FEN-order `Vector (Option Piece) 64` board position;
+- [x] `ChessBoard`: a FEN-order `Vector (Option Piece) 64` board position;
 - [x] `allSquares : List Square`: canonical square enumeration.
 
 Geometry API:
@@ -165,18 +165,18 @@ Geometry API:
 
 Useful board API:
 
-- [x] `Board.empty`
-- [x] `Board.get`
-- [x] `Board.set`
-- [x] `Board.movePiece`
-- [x] `Board.remove`
-- [x] `Board.toPieceList`
-- [x] `Board.pieceCount`
-- [x] `Board.kingSquare?`
-- [x] `Board.initialBackRankPiece`
-- [x] `Board.initial`
-- [x] `Repr Board` via `Board.toPieceList`
-- [x] `DecidableEq Board` structurally through the vector
+- [x] `ChessBoard.empty`
+- [x] `ChessBoard.get`
+- [x] `ChessBoard.set`
+- [x] `ChessBoard.movePiece`
+- [x] `ChessBoard.remove`
+- [x] `ChessBoard.toPieceList`
+- [x] `ChessBoard.pieceCount`
+- [x] `ChessBoard.kingSquare?`
+- [x] `ChessBoard.initialBackRankPiece`
+- [x] `ChessBoard.initial`
+- [x] `Repr ChessBoard` via `ChessBoard.toPieceList`
+- [x] `DecidableEq ChessBoard` structurally through the vector
 - [x] `allSquares`
 
 The API should include basic update lemmas from the start:
@@ -311,42 +311,42 @@ This layer should be deterministic and easy to prove facts about.
 
 Suggested execution names:
 
-- [x] `Board.applyPlyEffect`;
-- [x] `Board.applyOrdinaryPly`;
-- [x] `Board.applyPromotionPly`;
-- [x] `Board.applyEnPassantPly`;
-- [x] `Board.applyCastlePly`.
+- [x] `ChessBoard.applyPlyEffect`;
+- [x] `ChessBoard.applyOrdinaryPly`;
+- [x] `ChessBoard.applyPromotionPly`;
+- [x] `ChessBoard.applyEnPassantPly`;
+- [x] `ChessBoard.applyCastlePly`.
 
 Pseudocode:
 
 ```lean
-def Board.applyOrdinaryPly (board : Board) (ply : Ply) : Board :=
+def ChessBoard.applyOrdinaryPly (board : ChessBoard) (ply : Ply) : ChessBoard :=
   board.movePiece ply.src ply.dst
 
-def Board.applyPromotionPly
-    (board : Board) (ply : Ply) (kind : PieceKind) : Board :=
+def ChessBoard.applyPromotionPly
+    (board : ChessBoard) (ply : Ply) (kind : PieceKind) : ChessBoard :=
   let board := board.applyOrdinaryPly ply
   match board.get ply.dst with
   | none => board
   | some piece =>
       board.set ply.dst (some { piece with kind := kind })
 
-def Board.applyEnPassantPly
-    (board : Board) (ply : Ply) (capturedPawn : Square) : Board :=
+def ChessBoard.applyEnPassantPly
+    (board : ChessBoard) (ply : Ply) (capturedPawn : Square) : ChessBoard :=
   (board.applyOrdinaryPly ply).remove capturedPawn
 
-def Board.applyCastlePly
-    (board : Board) (kingSrc kingDst rookSrc rookDst : Square) : Board :=
+def ChessBoard.applyCastlePly
+    (board : ChessBoard) (kingSrc kingDst rookSrc rookDst : Square) : ChessBoard :=
   let king := board.get kingSrc
   let rook := board.get rookSrc
   board
-    |> Board.set kingSrc none
-    |> Board.set rookSrc none
-    |> Board.set kingDst king
-    |> Board.set rookDst rook
+    |> ChessBoard.set kingSrc none
+    |> ChessBoard.set rookSrc none
+    |> ChessBoard.set kingDst king
+    |> ChessBoard.set rookDst rook
 
-def Board.applyPlyEffect
-    (board : Board) (ply : Ply) (effect : PlyEffect) : Board :=
+def ChessBoard.applyPlyEffect
+    (board : ChessBoard) (ply : Ply) (effect : PlyEffect) : ChessBoard :=
   match effect with
   | .ordinary => board.applyOrdinaryPly ply
   | .promotion kind => board.applyPromotionPly ply kind
@@ -450,7 +450,7 @@ explicitly before enabling it.
 Suggested validation names:
 
 - `validatePseudoLegalPly :
-    Board → Ply → Except PseudoLegalPlyError PseudoLegalPly`
+    ChessBoard → Ply → Except PseudoLegalPlyError PseudoLegalPly`
 - `PseudoLegalPlyError`: source/target/piece-pattern/special-shape errors;
 - `PseudoLegalPly.piece`: the source piece established by validation;
 - `PseudoLegalPly.ply`: the original ply intent.
@@ -495,7 +495,7 @@ Legal plies and game status require game state. The state should track:
 
 ```lean
 structure GameState where
-  board : Board
+  board : ChessBoard
   turn : Color
   castlingRights : CastlingRights
   enPassantTarget : Option Square
@@ -513,7 +513,7 @@ State components:
 - [x] normalized en-passant target;
 - [x] `Repr GameState`;
 - [x] `DecidableEq GameState`.
-- [x] `GameState.initial` built from `Board.initial`.
+- [x] `GameState.initial` built from `ChessBoard.initial`.
 
 ### Legal Moves
 
@@ -575,7 +575,7 @@ over candidates. This keeps checkmate/stalemate detection responsive in the CLI.
 
 Current legal-state updates:
 
-- [x] board updated through `Board.applyPlyEffect`;
+- [x] board updated through `ChessBoard.applyPlyEffect`;
 - [x] turn flips after a legal ply;
 - [x] castling rights are removed after king moves, rook plies from a home
   square, or a rook is captured on a home square;
@@ -620,15 +620,15 @@ The first proofs should be small and tied directly to engine helper functions.
 
 Initial proof targets:
 
-- [x] `Board.get_set_same`;
-- [x] `Board.get_set_other`;
+- [x] `ChessBoard.get_set_same`;
+- [x] `ChessBoard.get_set_other`;
 - [x] moving a piece empties the source square;
 - [x] moving a piece fills the target square;
-- [x] `Board.toPieceList` membership bridge;
-- [x] `Board.toPieceList` injectivity;
-- [x] `Board.toPieceList` equality iff board equality;
-- [x] `Board.toPieceList` equality iff pointwise lookup equality;
-- [x] structural `DecidableEq Board` through the vector;
+- [x] `ChessBoard.toPieceList` membership bridge;
+- [x] `ChessBoard.toPieceList` injectivity;
+- [x] `ChessBoard.toPieceList` equality iff board equality;
+- [x] `ChessBoard.toPieceList` equality iff pointwise lookup equality;
+- [x] structural `DecidableEq ChessBoard` through the vector;
 - [x] initial material counts for rooks, bishops, knights, king, queen, and pawns;
 - [x] successful pseudo-legal ply has a source piece;
 - [x] successful legal ply has a pseudo-legal certificate;
@@ -841,7 +841,7 @@ Current King-vs-King milestones:
 
 - `README.md` is the public project overview and quick start;
 - `Roadmap.md` records detailed architecture, decisions, and milestones;
-- `BoardRefactor.md` records the function-board to vector-board migration;
+- `ChessBoardRefactor.md` records the function-board to vector-chess-board migration;
 - `Chess/Theory/AGENT.md` records the engine/theory dependency boundary;
 - `Chess/Theory/Endgames/README.md` records the current endgame proof strategy.
 

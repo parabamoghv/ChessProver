@@ -962,7 +962,7 @@ theorem OneStep.next_kingSquares_not_adjacent
         cases hNextTurn : next.turn <;> simp [hNextTurn] at hColor
       exact False.elim ((hNoOtherKings square hTurn hOpponent).2 hKing)
   have hCheck : next.board.hasKingInCheck next.turn.other = true := by
-    unfold Board.hasKingInCheck
+    unfold ChessBoard.hasKingInCheck
     apply List.all_eq_true.mpr
     intro square _hSquare
     match hGet : next.board.get square with

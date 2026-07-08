@@ -45,7 +45,7 @@ Allowed concepts outside `Chess/Theory/Engine`:
 
 Avoid exposing these concepts outside `Chess/Theory/Engine`:
 
-- `Board`
+- `ChessBoard`
 - `PseudoLegalPly`
 - `validatePseudoLegalPly`
 - piece-specific pseudo-legal movement internals

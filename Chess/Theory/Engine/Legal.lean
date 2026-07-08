@@ -53,7 +53,7 @@ theorem rookHomeSquare_ne_rookCastleSquare (color : Color) (side : CastleSide) :
 
 /-- The king's classical castling destination lies between the king and rook homes. -/
 theorem kingCastleSquare_between_homeSquares (color : Color) (side : CastleSide) :
-    Board.betweenOnLine (Movement.kingHomeSquare color)
+    ChessBoard.betweenOnLine (Movement.kingHomeSquare color)
       (Movement.rookHomeSquare color side)
       (Movement.kingCastleSquare color side) = true := by
   cases color <;> cases side <;> decide
@@ -62,7 +62,7 @@ theorem kingCastleSquare_between_homeSquares (color : Color) (side : CastleSide)
 A pseudo-legal castling effect records one exact classical castling setup.
 -/
 theorem castle_data_of_validatePseudoLegalPly_ok
-    {board : Board} {ply : Ply} {pseudo : PseudoLegalPly}
+    {board : ChessBoard} {ply : Ply} {pseudo : PseudoLegalPly}
     {rookSrc rookDst : Square}
     (hPseudo : validatePseudoLegalPly board ply = Except.ok pseudo)
     (hEffect : pseudo.effect = .castle rookSrc rookDst) :
@@ -89,7 +89,7 @@ theorem castle_data_of_validatePseudoLegalPly_ok
 
 /-- A validated castling shape has no blockers between the king and its rook. -/
 theorem pathClear_to_rook_of_validatePseudoLegalPly_ok_castle
-    {board : Board} {ply : Ply} {pseudo : PseudoLegalPly}
+    {board : ChessBoard} {ply : Ply} {pseudo : PseudoLegalPly}
     {rookSrc rookDst : Square}
     (hPseudo : validatePseudoLegalPly board ply = Except.ok pseudo)
     (hEffect : pseudo.effect = .castle rookSrc rookDst) :
@@ -108,7 +108,7 @@ theorem pathClear_to_rook_of_validatePseudoLegalPly_ok_castle
 
 /-- A validated castling destination is empty before the castle is executed. -/
 theorem dst_empty_of_validatePseudoLegalPly_ok_castle
-    {board : Board} {ply : Ply} {pseudo : PseudoLegalPly}
+    {board : ChessBoard} {ply : Ply} {pseudo : PseudoLegalPly}
     {rookSrc rookDst : Square}
     (hPseudo : validatePseudoLegalPly board ply = Except.ok pseudo)
     (hEffect : pseudo.effect = .castle rookSrc rookDst) :
@@ -119,12 +119,12 @@ theorem dst_empty_of_validatePseudoLegalPly_ok_castle
     pathClear_to_rook_of_validatePseudoLegalPly_ok_castle hPseudo hEffect
   rw [hKingSrc, hRookSrc] at hPath
   rw [hKingDst]
-  exact Board.get_eq_none_of_pathClear_of_betweenOnLine hPath
+  exact ChessBoard.get_eq_none_of_pathClear_of_betweenOnLine hPath
     (kingCastleSquare_between_homeSquares pseudo.piece.color side)
 
 /-- A castling effect's rook source contains a rook of the moving color. -/
 theorem rookSrc_eq_of_validatePseudoLegalPly_ok_castle
-    {board : Board} {ply : Ply} {pseudo : PseudoLegalPly}
+    {board : ChessBoard} {ply : Ply} {pseudo : PseudoLegalPly}
     {rookSrc rookDst : Square}
     (hPseudo : validatePseudoLegalPly board ply = Except.ok pseudo)
     (hEffect : pseudo.effect = .castle rookSrc rookDst) :
@@ -135,7 +135,7 @@ theorem rookSrc_eq_of_validatePseudoLegalPly_ok_castle
 
 /-- The king source differs from the rook destination in a validated castle. -/
 theorem src_ne_rookDst_of_validatePseudoLegalPly_ok_castle
-    {board : Board} {ply : Ply} {pseudo : PseudoLegalPly}
+    {board : ChessBoard} {ply : Ply} {pseudo : PseudoLegalPly}
     {rookSrc rookDst : Square}
     (hPseudo : validatePseudoLegalPly board ply = Except.ok pseudo)
     (hEffect : pseudo.effect = .castle rookSrc rookDst) :
@@ -147,7 +147,7 @@ theorem src_ne_rookDst_of_validatePseudoLegalPly_ok_castle
 
 /-- The king destination differs from the rook destination in a validated castle. -/
 theorem dst_ne_rookDst_of_validatePseudoLegalPly_ok_castle
-    {board : Board} {ply : Ply} {pseudo : PseudoLegalPly}
+    {board : ChessBoard} {ply : Ply} {pseudo : PseudoLegalPly}
     {rookSrc rookDst : Square}
     (hPseudo : validatePseudoLegalPly board ply = Except.ok pseudo)
     (hEffect : pseudo.effect = .castle rookSrc rookDst) :
@@ -162,7 +162,7 @@ A pseudo-legal ply made by a king is either an ordinary king ply or a castling
 ply. In particular, king sources never produce promotion or en-passant effects.
 -/
 theorem effect_eq_ordinary_or_castle_of_validatePseudoLegalPly_ok_king
-    {board : Board} {ply : Ply} {pseudo : PseudoLegalPly}
+    {board : ChessBoard} {ply : Ply} {pseudo : PseudoLegalPly}
     (hPseudo : validatePseudoLegalPly board ply = Except.ok pseudo)
     (hKing : pseudo.piece.kind = .king) :
     pseudo.effect = .ordinary ∨
@@ -750,18 +750,18 @@ theorem next_board_source_empty_of_validateLegalPly_ok
   unfold Legal.nextState
   cases hEffect : legal.pseudoLegal.effect with
   | ordinary =>
-      exact Board.get_applyPlyEffect_ordinary_src game.board hSrcNePseudo
+      exact ChessBoard.get_applyPlyEffect_ordinary_src game.board hSrcNePseudo
   | promotion kind =>
-      exact Board.get_applyPlyEffect_promotion_src game.board kind hSrcNePseudo
+      exact ChessBoard.get_applyPlyEffect_promotion_src game.board kind hSrcNePseudo
   | enPassant capturedPawn =>
-      exact Board.get_applyPlyEffect_enPassant_src game.board capturedPawn hSrcNePseudo
+      exact ChessBoard.get_applyPlyEffect_enPassant_src game.board capturedPawn hSrcNePseudo
   | castle rookSrc rookDst =>
       have hRookDstNeMove : ply.src ≠ rookDst :=
         Legal.src_ne_rookDst_of_validatePseudoLegalPly_ok_castle hPseudo hEffect
       have hRookDstNePseudo : legal.pseudoLegal.ply.src ≠ rookDst := by
         rw [hPly]
         exact hRookDstNeMove
-      exact Board.get_applyPlyEffect_castle_kingSrc
+      exact ChessBoard.get_applyPlyEffect_castle_kingSrc
         game.board hSrcNePseudo hRookDstNePseudo
 
 /-- If legal validation succeeds, then castling-right validation also succeeded. -/
@@ -1260,7 +1260,7 @@ theorem next_board_rookSrc_empty_of_applyLegalPly_ok_castle
   rw [← hNext, hState]
   unfold Legal.nextState
   rw [hCastle]
-  apply Board.get_applyPlyEffect_castle_rookSrc
+  apply ChessBoard.get_applyPlyEffect_castle_rookSrc
   · rw [hPly, hKingDst, hRookSrc]
     exact Legal.rookHomeSquare_ne_kingCastleSquare legal.pseudoLegal.piece.color side
   · rw [hRookSrc, hRookDst]
@@ -1285,7 +1285,7 @@ theorem next_board_rookDst_of_applyLegalPly_ok_castle
     some ({ color := legal.pseudoLegal.piece.color, kind := .rook } : Piece)
   rw [← hNext, hState]
   unfold Legal.nextState
-  rw [hCastle, Board.get_applyPlyEffect_castle_rookDst]
+  rw [hCastle, ChessBoard.get_applyPlyEffect_castle_rookDst]
   exact hRook
 
 /-- The source square contains the piece recovered from successful application. -/
@@ -1350,7 +1350,7 @@ theorem next_board_dst_of_applyLegalPly_ok_promotion
       (game.board.applyPlyEffect legal.pseudoLegal.ply (.promotion kind)).get ply.dst =
         some ((pieceOfApplyLegalPlyOk h).withKind kind)
     have hDst :=
-      Board.get_applyPlyEffect_promotion_dst game.board legal.pseudoLegal.ply kind
+      ChessBoard.get_applyPlyEffect_promotion_dst game.board legal.pseudoLegal.ply kind
     have hSourcePseudo :
         game.board.get legal.pseudoLegal.ply.src =
           some (pieceOfApplyLegalPlyOk h) := by
@@ -1391,7 +1391,7 @@ theorem next_board_capturedPawn_of_applyLegalPly_ok_enPassant
     rw [next_eq_nextState_of_validateLegalPly_ok hValidate]
     unfold Legal.nextState
     rw [hEffect]
-    exact Board.get_applyPlyEffect_enPassant_capturedPawn
+    exact ChessBoard.get_applyPlyEffect_enPassant_capturedPawn
       game.board legal.pseudoLegal.ply capturedPawn
   simpa only [hNext] using hLegalCaptured
 
@@ -1514,9 +1514,9 @@ theorem next_board_dst_of_applyLegalPly_ok
   rw [hPly]
   cases hEffect : legal.pseudoLegal.effect with
   | ordinary =>
-      rw [Board.get_applyPlyEffect_ordinary_dst, hSource]
+      rw [ChessBoard.get_applyPlyEffect_ordinary_dst, hSource]
   | promotion kind =>
-      rw [Board.get_applyPlyEffect_promotion_dst, hSource]
+      rw [ChessBoard.get_applyPlyEffect_promotion_dst, hSource]
       rfl
   | enPassant capturedPawn =>
       have hEffectApply :
@@ -1528,12 +1528,12 @@ theorem next_board_dst_of_applyLegalPly_ok
         have hCaptured := hData.2.2.2.2
         rw [hSame, hCaptured] at hDstEmpty
         contradiction
-      rw [Board.get_applyPlyEffect_enPassant_dst game.board hDstNeCaptured,
+      rw [ChessBoard.get_applyPlyEffect_enPassant_dst game.board hDstNeCaptured,
         hSource]
   | castle rookSrc rookDst =>
       have hDstNeRookDst : ply.dst ≠ rookDst :=
         Legal.dst_ne_rookDst_of_validatePseudoLegalPly_ok_castle hPseudo hEffect
-      rw [Board.get_applyPlyEffect_castle_kingDst game.board hDstNeRookDst, hSource]
+      rw [ChessBoard.get_applyPlyEffect_castle_kingDst game.board hDstNeRookDst, hSource]
 
 /-- An ordinary legal ply leaves every square outside its source and destination unchanged. -/
 theorem board_get_eq_next_of_applyLegalPly_ok_ordinary
@@ -1558,7 +1558,7 @@ theorem board_get_eq_next_of_applyLegalPly_ok_ordinary
   rw [← hNext, next_eq_nextState_of_validateLegalPly_ok hValidate]
   unfold Legal.nextState
   rw [hOrdinary]
-  exact (Board.get_applyPlyEffect_ordinary_other game.board hSrcPseudo hDstPseudo).symm
+  exact (ChessBoard.get_applyPlyEffect_ordinary_other game.board hSrcPseudo hDstPseudo).symm
 
 /-- A promotion leaves every square outside its source and destination unchanged. -/
 theorem board_get_eq_next_of_applyLegalPly_ok_promotion
@@ -1583,7 +1583,7 @@ theorem board_get_eq_next_of_applyLegalPly_ok_promotion
   rw [← hNext, next_eq_nextState_of_validateLegalPly_ok hValidate]
   unfold Legal.nextState
   rw [hPromotion]
-  exact (Board.get_applyPlyEffect_promotion_other
+  exact (ChessBoard.get_applyPlyEffect_promotion_other
     game.board kind hSrcPseudo hDstPseudo).symm
 
 /--
@@ -1613,7 +1613,7 @@ theorem board_get_eq_next_of_applyLegalPly_ok_enPassant
   rw [← hNext, next_eq_nextState_of_validateLegalPly_ok hValidate]
   unfold Legal.nextState
   rw [hEnPassant]
-  exact (Board.get_applyPlyEffect_enPassant_other
+  exact (ChessBoard.get_applyPlyEffect_enPassant_other
     game.board hSrcPseudo hDstPseudo hCaptured).symm
 
 /--
@@ -1643,7 +1643,7 @@ theorem board_get_eq_next_of_applyLegalPly_ok_castle
   rw [← hNext, next_eq_nextState_of_validateLegalPly_ok hValidate]
   unfold Legal.nextState
   rw [hCastle]
-  exact (Board.get_applyPlyEffect_castle_other game.board
+  exact (ChessBoard.get_applyPlyEffect_castle_other game.board
     hKingSrcPseudo hKingDstPseudo hRookSrc hRookDst).symm
 
 end ApplyLegalPly

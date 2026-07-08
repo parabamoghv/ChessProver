@@ -141,7 +141,7 @@ theorem parseFenBoard_rejects_short_rank :
 
 /-- The simple renderer shows the initial board with ASCII pieces and dots. -/
 theorem renderBoardSimple_initial :
-    Chess.CLI.renderBoardSimple Board.initial =
+    Chess.CLI.renderBoardSimple ChessBoard.initial =
       "8 r n b q k b n r\n" ++
       "7 p p p p p p p p\n" ++
       "6 . . . . . . . .\n" ++

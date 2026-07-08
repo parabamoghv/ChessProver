@@ -1,4 +1,4 @@
-import Chess.Engine.Board
+import Chess.Engine.ChessBoard
 import Chess.Engine.Movement
 import Chess.Engine.Ply
 
@@ -53,17 +53,17 @@ structure PseudoLegalPly where
 namespace PseudoLegal
 
 /-- Whether a square contains a piece of the given color. -/
-def hasPieceOfColor (board : Board) (square : Square) (color : Color) : Bool :=
+def hasPieceOfColor (board : ChessBoard) (square : Square) (color : Color) : Bool :=
   match board.get square with
   | some piece => piece.hasColor color
   | none => false
 
 /-- Whether a square contains an opponent piece. -/
-def hasOpponentPiece (board : Board) (square : Square) (color : Color) : Bool :=
+def hasOpponentPiece (board : ChessBoard) (square : Square) (color : Color) : Bool :=
   hasPieceOfColor board square color.other
 
 /-- Whether the target square contains a piece of the moving color. -/
-def targetHasOwnPiece (board : Board) (ply : Ply) (color : Color) : Bool :=
+def targetHasOwnPiece (board : ChessBoard) (ply : Ply) (color : Color) : Bool :=
   hasPieceOfColor board ply.dst color
 
 /-- Whether a ply has no promotion request. -/
@@ -93,7 +93,7 @@ def validatePromotionRequest
 
 /-- Validate a pseudo-legal pawn ply and compute its effect. -/
 def validatePawnPly
-    (board : Board) (ply : Ply) (color : Color) :
+    (board : ChessBoard) (ply : Ply) (color : Color) :
     Except PseudoLegalPlyError PlyEffect :=
   let targetEmpty := board.isEmpty ply.dst
   let targetOpponent := hasOpponentPiece board ply.dst color
@@ -131,7 +131,7 @@ def validateKnightPly (ply : Ply) :
     Except.error .invalidKnightPly
 
 /-- Validate a pseudo-legal bishop ply. -/
-def validateBishopPly (board : Board) (ply : Ply) :
+def validateBishopPly (board : ChessBoard) (ply : Ply) :
     Except PseudoLegalPlyError PlyEffect :=
   if ply.promotion.isSome then
     Except.error .unexpectedPromotion
@@ -141,7 +141,7 @@ def validateBishopPly (board : Board) (ply : Ply) :
     Except.error .invalidBishopPly
 
 /-- Validate a pseudo-legal rook ply. -/
-def validateRookPly (board : Board) (ply : Ply) :
+def validateRookPly (board : ChessBoard) (ply : Ply) :
     Except PseudoLegalPlyError PlyEffect :=
   if ply.promotion.isSome then
     Except.error .unexpectedPromotion
@@ -151,7 +151,7 @@ def validateRookPly (board : Board) (ply : Ply) :
     Except.error .invalidRookPly
 
 /-- Validate a pseudo-legal queen ply. -/
-def validateQueenPly (board : Board) (ply : Ply) :
+def validateQueenPly (board : ChessBoard) (ply : Ply) :
     Except PseudoLegalPlyError PlyEffect :=
   if ply.promotion.isSome then
     Except.error .unexpectedPromotion
@@ -162,7 +162,7 @@ def validateQueenPly (board : Board) (ply : Ply) :
 
 /-- Validate the board-local shape of classical castling. -/
 def validateCastleShape
-    (board : Board) (ply : Ply) (color : Color) :
+    (board : ChessBoard) (ply : Ply) (color : Color) :
     Except PseudoLegalPlyError PlyEffect :=
   match Movement.castleSide? ply with
   | none => Except.error .invalidCastleShape
@@ -179,7 +179,7 @@ def validateCastleShape
 
 /-- Validate a pseudo-legal king ply. -/
 def validateKingPly
-    (board : Board) (ply : Ply) (color : Color) :
+    (board : ChessBoard) (ply : Ply) (color : Color) :
     Except PseudoLegalPlyError PlyEffect :=
   if ply.promotion.isSome then
     Except.error .unexpectedPromotion
@@ -193,7 +193,7 @@ def validateKingPly
 
 /-- Dispatch pseudo-legal validation by the source piece kind. -/
 def validatePiecePly
-    (board : Board) (ply : Ply) (piece : Piece) :
+    (board : ChessBoard) (ply : Ply) (piece : Piece) :
     Except PseudoLegalPlyError PlyEffect :=
   match piece.kind with
   | .pawn => validatePawnPly board ply piece.color
@@ -207,7 +207,7 @@ end PseudoLegal
 
 /-- Validate a ply using only the current board and the ply's shape. -/
 def validatePseudoLegalPly
-    (board : Board) (ply : Ply) :
+    (board : ChessBoard) (ply : Ply) :
     Except PseudoLegalPlyError PseudoLegalPly :=
   match board.get ply.src with
   | none => Except.error .sourceEmpty
@@ -225,7 +225,7 @@ section Api
 
 /-- Successful pseudo-legal validation records the original ply request. -/
 theorem ply_eq_of_validatePseudoLegalPly_ok
-    {board : Board} {ply : Ply} {pseudo : PseudoLegalPly}
+    {board : ChessBoard} {ply : Ply} {pseudo : PseudoLegalPly}
     (h : validatePseudoLegalPly board ply = Except.ok pseudo) :
     pseudo.ply = ply := by
   unfold validatePseudoLegalPly at h
@@ -246,7 +246,7 @@ theorem ply_eq_of_validatePseudoLegalPly_ok
 
 /-- Successful pseudo-legal validation records a piece from the source square. -/
 theorem source_has_piece_of_validatePseudoLegalPly_ok
-    {board : Board} {ply : Ply} {pseudo : PseudoLegalPly}
+    {board : ChessBoard} {ply : Ply} {pseudo : PseudoLegalPly}
     (h : validatePseudoLegalPly board ply = Except.ok pseudo) :
     board.get ply.src = some pseudo.piece := by
   unfold validatePseudoLegalPly at h
@@ -267,7 +267,7 @@ theorem source_has_piece_of_validatePseudoLegalPly_ok
 
 /-- Successful pseudo-legal validation records the interpreted ply effect. -/
 theorem effect_eq_of_validatePseudoLegalPly_ok
-    {board : Board} {ply : Ply} {pseudo : PseudoLegalPly}
+    {board : ChessBoard} {ply : Ply} {pseudo : PseudoLegalPly}
     (h : validatePseudoLegalPly board ply = Except.ok pseudo) :
     PseudoLegal.validatePiecePly board ply pseudo.piece = Except.ok pseudo.effect := by
   unfold validatePseudoLegalPly at h

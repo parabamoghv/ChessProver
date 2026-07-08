@@ -1,4 +1,4 @@
-import Chess.Engine.Board
+import Chess.Engine.ChessBoard
 import Chess.Engine.Ply
 
 namespace Chess
@@ -115,13 +115,13 @@ def pawnAttacksSquare (color : Color) (src dst : Square) : Bool :=
     Square.rankDelta src dst = pawnForwardDelta color
 
 /-- Whether a pawn of this color makes a one-square forward march. -/
-def pawnSingleMarch (board : Board) (color : Color) (src dst : Square) : Bool :=
+def pawnSingleMarch (board : ChessBoard) (color : Color) (src dst : Square) : Bool :=
   Square.fileDelta src dst = 0 &&
     Square.rankDelta src dst = pawnForwardDelta color &&
     board.isEmpty dst
 
 /-- Whether a pawn of this color makes a two-square forward march from its starting rank. -/
-def pawnDoubleMarch (board : Board) (color : Color) (src dst : Square) : Bool :=
+def pawnDoubleMarch (board : ChessBoard) (color : Color) (src dst : Square) : Bool :=
   Square.fileDelta src dst = 0 &&
     Square.rankDelta src dst = 2 * pawnForwardDelta color &&
     decide (src.rankNat = pawnStartRank color) &&
@@ -136,19 +136,19 @@ def knightAttacksSquare (src dst : Square) : Bool :=
     (Square.fileDistance src dst = 2 && Square.rankDistance src dst = 1)
 
 /-- Whether a bishop attacks `dst` from `src`, accounting for blockers. -/
-def bishopAttacksSquare (board : Board) (src dst : Square) : Bool :=
+def bishopAttacksSquare (board : ChessBoard) (src dst : Square) : Bool :=
   Square.sameDiagonal src dst &&
     src ≠ dst &&
     board.pathClear src dst
 
 /-- Whether a rook attacks `dst` from `src`, accounting for blockers. -/
-def rookAttacksSquare (board : Board) (src dst : Square) : Bool :=
+def rookAttacksSquare (board : ChessBoard) (src dst : Square) : Bool :=
   (Square.sameFile src dst || Square.sameRank src dst) &&
     src ≠ dst &&
     board.pathClear src dst
 
 /-- Whether a queen attacks `dst` from `src`, accounting for blockers. -/
-def queenAttacksSquare (board : Board) (src dst : Square) : Bool :=
+def queenAttacksSquare (board : ChessBoard) (src dst : Square) : Bool :=
   bishopAttacksSquare board src dst || rookAttacksSquare board src dst
 
 /-- Whether a king attacks `dst` from `src` by ordinary king movement. -/
@@ -156,7 +156,7 @@ def kingAttacksSquare (src dst : Square) : Bool :=
   Square.adjacent src dst && src ≠ dst
 
 /-- Whether a concrete piece on `src` attacks `dst` on this board. -/
-def pieceAttacksSquare (board : Board) (src : Square) (piece : Piece) (dst : Square) : Bool :=
+def pieceAttacksSquare (board : ChessBoard) (src : Square) (piece : Piece) (dst : Square) : Bool :=
   match piece.kind with
   | .pawn => pawnAttacksSquare piece.color src dst
   | .knight => knightAttacksSquare src dst
@@ -166,7 +166,7 @@ def pieceAttacksSquare (board : Board) (src : Square) (piece : Piece) (dst : Squ
   | .king => kingAttacksSquare src dst
 
 /-- Whether `dst` is attacked, or controlled, by at least one piece of `color`. -/
-def isSquareAttackedBy (board : Board) (color : Color) (dst : Square) : Bool :=
+def isSquareAttackedBy (board : ChessBoard) (color : Color) (dst : Square) : Bool :=
   allSquares.any fun src =>
     match board.get src with
     | some piece =>
@@ -174,7 +174,7 @@ def isSquareAttackedBy (board : Board) (color : Color) (dst : Square) : Bool :=
     | none => false
 
 /-- Whether `dst` is attacked, or controlled, by either side. -/
-def isSquareAttacked (board : Board) (dst : Square) : Bool :=
+def isSquareAttacked (board : ChessBoard) (dst : Square) : Bool :=
   isSquareAttackedBy board .white dst || isSquareAttackedBy board .black dst
 
 section Api
@@ -204,34 +204,34 @@ theorem knightAttacksSquare_symm (src dst : Square) :
   simp [knightAttacksSquare, Square.fileDistance_comm, Square.rankDistance_comm]
 
 /-- A bishop does not attack its own square. -/
-@[simp] theorem bishopAttacksSquare_self (board : Board) (square : Square) :
+@[simp] theorem bishopAttacksSquare_self (board : ChessBoard) (square : Square) :
     bishopAttacksSquare board square square = false := by
   simp [bishopAttacksSquare]
 
 /-- Bishop attacks are symmetric on a fixed board. -/
-theorem bishopAttacksSquare_symm (board : Board) (src dst : Square) :
+theorem bishopAttacksSquare_symm (board : ChessBoard) (src dst : Square) :
     bishopAttacksSquare board src dst = bishopAttacksSquare board dst src := by
-  simp [bishopAttacksSquare, eq_comm, Square.sameDiagonal_comm, Board.pathClear_comm]
+  simp [bishopAttacksSquare, eq_comm, Square.sameDiagonal_comm, ChessBoard.pathClear_comm]
 
 /-- A rook does not attack its own square. -/
-@[simp] theorem rookAttacksSquare_self (board : Board) (square : Square) :
+@[simp] theorem rookAttacksSquare_self (board : ChessBoard) (square : Square) :
     rookAttacksSquare board square square = false := by
   simp only [rookAttacksSquare, Square.sameFile_self, Square.sameRank_self, Bool.true_or,
     Bool.true_and, ne_eq, not_true_eq_false, decide_false, Bool.false_and]
 
 /-- Rook attacks are symmetric on a fixed board. -/
-theorem rookAttacksSquare_symm (board : Board) (src dst : Square) :
+theorem rookAttacksSquare_symm (board : ChessBoard) (src dst : Square) :
     rookAttacksSquare board src dst = rookAttacksSquare board dst src := by
   simp [rookAttacksSquare, eq_comm, Square.sameFile_comm, Square.sameRank_comm,
-    Board.pathClear_comm]
+    ChessBoard.pathClear_comm]
 
 /-- A queen does not attack its own square. -/
-@[simp] theorem queenAttacksSquare_self (board : Board) (square : Square) :
+@[simp] theorem queenAttacksSquare_self (board : ChessBoard) (square : Square) :
     queenAttacksSquare board square square = false := by
   simp only [queenAttacksSquare, bishopAttacksSquare_self, rookAttacksSquare_self, Bool.false_or]
 
 /-- Queen attacks are symmetric on a fixed board. -/
-theorem queenAttacksSquare_symm (board : Board) (src dst : Square) :
+theorem queenAttacksSquare_symm (board : ChessBoard) (src dst : Square) :
     queenAttacksSquare board src dst = queenAttacksSquare board dst src := by
   simp [queenAttacksSquare, bishopAttacksSquare_symm, rookAttacksSquare_symm]
 
@@ -253,48 +253,48 @@ theorem kingAttacksSquare_symm (src dst : Square) :
 
 /-- Dispatching attack detection for pawns uses pawn attacks. -/
 @[simp] theorem pieceAttacksSquare_pawn
-    (board : Board) (src dst : Square) (color : Color) :
+    (board : ChessBoard) (src dst : Square) (color : Color) :
     pieceAttacksSquare board src { color, kind := .pawn } dst =
       pawnAttacksSquare color src dst := rfl
 
 /-- Dispatching attack detection for knights uses knight attacks. -/
 @[simp] theorem pieceAttacksSquare_knight
-    (board : Board) (src dst : Square) (color : Color) :
+    (board : ChessBoard) (src dst : Square) (color : Color) :
     pieceAttacksSquare board src { color, kind := .knight } dst =
       knightAttacksSquare src dst := rfl
 
 /-- Dispatching attack detection for bishops uses bishop attacks. -/
 @[simp] theorem pieceAttacksSquare_bishop
-    (board : Board) (src dst : Square) (color : Color) :
+    (board : ChessBoard) (src dst : Square) (color : Color) :
     pieceAttacksSquare board src { color, kind := .bishop } dst =
       bishopAttacksSquare board src dst := rfl
 
 /-- Dispatching attack detection for rooks uses rook attacks. -/
 @[simp] theorem pieceAttacksSquare_rook
-    (board : Board) (src dst : Square) (color : Color) :
+    (board : ChessBoard) (src dst : Square) (color : Color) :
     pieceAttacksSquare board src { color, kind := .rook } dst =
       rookAttacksSquare board src dst := rfl
 
 /-- Dispatching attack detection for queens uses queen attacks. -/
 @[simp] theorem pieceAttacksSquare_queen
-    (board : Board) (src dst : Square) (color : Color) :
+    (board : ChessBoard) (src dst : Square) (color : Color) :
     pieceAttacksSquare board src { color, kind := .queen } dst =
       queenAttacksSquare board src dst := rfl
 
 /-- Dispatching attack detection for kings uses king attacks. -/
 @[simp] theorem pieceAttacksSquare_king
-    (board : Board) (src dst : Square) (color : Color) :
+    (board : ChessBoard) (src dst : Square) (color : Color) :
     pieceAttacksSquare board src { color, kind := .king } dst =
       kingAttacksSquare src dst := rfl
 
 /-- No square is attacked by any color on the empty board. -/
 @[simp] theorem isSquareAttackedBy_empty (color : Color) (dst : Square) :
-    isSquareAttackedBy Board.empty color dst = false := by
+    isSquareAttackedBy ChessBoard.empty color dst = false := by
   simp [isSquareAttackedBy]
 
 /-- No square is attacked on the empty board. -/
 @[simp] theorem isSquareAttacked_empty (dst : Square) :
-    isSquareAttacked Board.empty dst = false := by
+    isSquareAttacked ChessBoard.empty dst = false := by
   simp [isSquareAttacked]
 
 end Api

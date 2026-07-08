@@ -5,7 +5,7 @@ import Chess.Engine.PseudoLegal
 
 namespace Chess
 
-namespace Board
+namespace ChessBoard
 
 /--
 Whether at least one king of `color` is currently attacked.
@@ -14,7 +14,7 @@ On reachable chess states there should be exactly one king of the requested
 color. On arbitrary boards this remains total and gives the engine a compact
 king-safety predicate.
 -/
-def hasKingInCheck (board : Board) (color : Color) : Bool :=
+def hasKingInCheck (board : ChessBoard) (color : Color) : Bool :=
   allSquares.all fun square =>
     match board.get square with
     | some { color := pieceColor, kind := .king } =>
@@ -25,17 +25,17 @@ section CheckApi
 
 /-- On the empty board, the king of either color is trivially unsafe. -/
 @[simp] theorem hasKingInCheck_empty (color : Color) :
-    Board.empty.hasKingInCheck color := by
+    ChessBoard.empty.hasKingInCheck color := by
   simp [hasKingInCheck]
 
 /-- No king is in check on the initial board. -/
 @[simp] theorem hasKingInCheck_initial (color : Color) :
-    Board.initial.hasKingInCheck color = false := by
+    ChessBoard.initial.hasKingInCheck color = false := by
   cases color <;> native_decide
 
 end CheckApi
 
-end Board
+end ChessBoard
 
 /-- A game-state-local legal-ply validation error. -/
 inductive LegalPlyError where
@@ -113,7 +113,7 @@ For a castling effect, the king source, transit square, and destination must not
 currently be attacked by the opponent.
 -/
 def castlingKingPathSafe
-    (board : Board) (color : Color) (ply : Ply) (effect : PlyEffect) : Bool :=
+    (board : ChessBoard) (color : Color) (ply : Ply) (effect : PlyEffect) : Bool :=
   match effect with
   | .castle _ rookDst =>
       !Movement.isSquareAttackedBy board color.other ply.src &&
@@ -136,11 +136,11 @@ def nextCastlingRights (game : GameState) (pseudo : PseudoLegalPly) : CastlingRi
   | _ => rights
 
 /-- Whether `square` currently contains an opponent pawn relative to `color`. -/
-def hasOpponentPawn (board : Board) (color : Color) (square : Square) : Bool :=
+def hasOpponentPawn (board : ChessBoard) (color : Color) (square : Square) : Bool :=
   board.get square = some { color := color.other, kind := .pawn }
 
 /-- Whether an adjacent opponent pawn can use an en-passant target. -/
-def hasEnPassantCapturer (board : Board) (color : Color) (capturedPawn : Square) : Bool :=
+def hasEnPassantCapturer (board : ChessBoard) (color : Color) (capturedPawn : Square) : Bool :=
   let queenSideCapturer :=
     match capturedPawn.offset? (-1) 0 with
     | some square => hasOpponentPawn board color square
@@ -158,7 +158,7 @@ A double pawn march stores a target only when at least one adjacent opponent paw
 can actually use it; all other legal plies clear the target.
 -/
 def nextEnPassant
-    (game : GameState) (nextBoard : Board) (pseudo : PseudoLegalPly) :
+    (game : GameState) (nextBoard : ChessBoard) (pseudo : PseudoLegalPly) :
     Option Square :=
   if pseudo.piece.kind = .pawn &&
       Movement.pawnDoubleMarch game.board pseudo.piece.color pseudo.ply.src pseudo.ply.dst then
@@ -245,7 +245,7 @@ def validateCastlingKingPath (game : GameState) (pseudo : PseudoLegalPly) :
     throw .kingPassesThroughCheck
 
 /-- Whether a square currently contains a king. -/
-def squareHasKing (board : Board) (square : Square) : Bool :=
+def squareHasKing (board : ChessBoard) (square : Square) : Bool :=
   match board.get square with
   | some { kind := .king, .. } => true
   | _ => false

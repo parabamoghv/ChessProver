@@ -3,13 +3,13 @@ import Chess.Theory.Engine.Geometry
 
 namespace Chess
 
-namespace Board
+namespace ChessBoard
 
 /-- A square strictly inside a clear path is empty. -/
 theorem get_eq_none_of_pathClear_of_betweenOnLine
-    {board : Board} {src dst middle : Square}
+    {board : ChessBoard} {src dst middle : Square}
     (hPath : board.pathClear src dst = true)
-    (hBetween : Board.betweenOnLine src dst middle = true) :
+    (hBetween : ChessBoard.betweenOnLine src dst middle = true) :
     board.get middle = none := by
   have hAll := List.all_eq_true.mp hPath middle (allSquares_complete middle)
   simp only [hBetween, Bool.not_true, Bool.false_or] at hAll
@@ -18,7 +18,7 @@ theorem get_eq_none_of_pathClear_of_betweenOnLine
   | none => rfl
   | some piece => simp [hGet] at hAll
 
-end Board
+end ChessBoard
 
 namespace PseudoLegalPly
 
@@ -26,29 +26,29 @@ section CertificateData
 
 /-- The moved piece recorded by a successful pseudo-legal validation certificate. -/
 def pieceOfValidatePseudoLegalPlyOk
-    {board : Board} {ply : Ply} {pseudo : PseudoLegalPly}
+    {board : ChessBoard} {ply : Ply} {pseudo : PseudoLegalPly}
     (_hValidate : validatePseudoLegalPly board ply = Except.ok pseudo) : Piece :=
   pseudo.piece
 
 /-- The interpreted effect recorded by a successful pseudo-legal validation certificate. -/
 def plyEffectOfValidatePseudoLegalPlyOk
-    {board : Board} {ply : Ply} {pseudo : PseudoLegalPly}
+    {board : ChessBoard} {ply : Ply} {pseudo : PseudoLegalPly}
     (_hValidate : validatePseudoLegalPly board ply = Except.ok pseudo) : PlyEffect :=
   pseudo.effect
 
 @[simp] theorem pieceOfValidatePseudoLegalPlyOk_eq
-    {board : Board} {ply : Ply} {pseudo : PseudoLegalPly}
+    {board : ChessBoard} {ply : Ply} {pseudo : PseudoLegalPly}
     (hValidate : validatePseudoLegalPly board ply = Except.ok pseudo) :
     pieceOfValidatePseudoLegalPlyOk hValidate = pseudo.piece := rfl
 
 @[simp] theorem plyEffectOfValidatePseudoLegalPlyOk_eq
-    {board : Board} {ply : Ply} {pseudo : PseudoLegalPly}
+    {board : ChessBoard} {ply : Ply} {pseudo : PseudoLegalPly}
     (hValidate : validatePseudoLegalPly board ply = Except.ok pseudo) :
     plyEffectOfValidatePseudoLegalPlyOk hValidate = pseudo.effect := rfl
 
 /-- Successful pseudo-legal validation means the target has no piece of the moving color. -/
 theorem targetHasOwnPiece_eq_false_of_validatePseudoLegalPly_ok
-    {board : Board} {ply : Ply} {pseudo : PseudoLegalPly}
+    {board : ChessBoard} {ply : Ply} {pseudo : PseudoLegalPly}
     (hValidate : validatePseudoLegalPly board ply = Except.ok pseudo) :
     PseudoLegal.targetHasOwnPiece board ply pseudo.piece.color = false := by
   have hRecorded :=
@@ -70,7 +70,7 @@ theorem targetHasOwnPiece_eq_false_of_validatePseudoLegalPly_ok
 
 /-- A pseudo-legal target piece, if present, has a color different from the moving piece. -/
 theorem target_piece_color_ne_of_validatePseudoLegalPly_ok
-    {board : Board} {ply : Ply} {pseudo : PseudoLegalPly} {targetPiece : Piece}
+    {board : ChessBoard} {ply : Ply} {pseudo : PseudoLegalPly} {targetPiece : Piece}
     (hValidate : validatePseudoLegalPly board ply = Except.ok pseudo)
     (hTarget : board.get ply.dst = some targetPiece) :
     targetPiece.color ≠ pseudo.piece.color := by
@@ -87,7 +87,7 @@ section OrdinaryPieceMovement
 theorem not_betweenOnLine_of_kingAttacksSquare
     (src dst middle : Square)
     (hAttack : Movement.kingAttacksSquare src dst = true) :
-    Board.betweenOnLine src dst middle = false := by
+    ChessBoard.betweenOnLine src dst middle = false := by
   have hAttackData : Square.adjacent src dst = true ∧ src ≠ dst := by
     simpa only [Movement.kingAttacksSquare, Bool.and_eq_true,
       decide_eq_true_eq] using hAttack
@@ -95,11 +95,11 @@ theorem not_betweenOnLine_of_kingAttacksSquare
       Square.fileDistance src dst ≤ 1 ∧ Square.rankDistance src dst ≤ 1 := by
     simpa only [Square.adjacent, Bool.and_eq_true,
       decide_eq_true_eq] using hAttackData.1
-  cases hBetween : Board.betweenOnLine src dst middle with
+  cases hBetween : ChessBoard.betweenOnLine src dst middle with
   | false => rfl
   | true =>
       have hParts := (by
-        simpa only [Board.betweenOnLine, Bool.and_eq_true, Bool.or_eq_true,
+        simpa only [ChessBoard.betweenOnLine, Bool.and_eq_true, Bool.or_eq_true,
           decide_eq_true_eq] using hBetween)
       rcases hParts with (hDiagonal | hFile) | hRank
       · rcases hDiagonal with
@@ -148,10 +148,10 @@ theorem not_betweenOnLine_of_kingAttacksSquare
 
 /-- Every ordinary one-square king path is clear on every board. -/
 theorem pathClear_of_kingAttacksSquare
-    (board : Board) {src dst : Square}
+    (board : ChessBoard) {src dst : Square}
     (hAttack : Movement.kingAttacksSquare src dst = true) :
     board.pathClear src dst = true := by
-  rw [Board.pathClear_eq_all, List.all_eq_true]
+  rw [ChessBoard.pathClear_eq_all, List.all_eq_true]
   intro middle _hMiddle
   rw [not_betweenOnLine_of_kingAttacksSquare src dst middle hAttack]
   rfl
@@ -162,7 +162,7 @@ the pawn attack pattern. Promotion and en passant have distinct effects and
 therefore cannot occur in this ordinary branch.
 -/
 theorem ordinary_pawn_of_validatePseudoLegalPly_ok
-    {board : Board} {ply : Ply} {pseudo : PseudoLegalPly}
+    {board : ChessBoard} {ply : Ply} {pseudo : PseudoLegalPly}
     (hValidate : validatePseudoLegalPly board ply = Except.ok pseudo)
     (hOrdinary : pseudo.effect = .ordinary)
     (hPawn : pseudo.piece.kind = .pawn) :
@@ -210,7 +210,7 @@ theorem ordinary_pawn_of_validatePseudoLegalPly_ok
 
 /-- An ordinary pseudo-legal knight ply follows the knight attack pattern. -/
 theorem ordinary_knight_of_validatePseudoLegalPly_ok
-    {board : Board} {ply : Ply} {pseudo : PseudoLegalPly}
+    {board : ChessBoard} {ply : Ply} {pseudo : PseudoLegalPly}
     (hValidate : validatePseudoLegalPly board ply = Except.ok pseudo)
     (hOrdinary : pseudo.effect = .ordinary)
     (hKnight : pseudo.piece.kind = .knight) :
@@ -226,7 +226,7 @@ theorem ordinary_knight_of_validatePseudoLegalPly_ok
 
 /-- An ordinary pseudo-legal bishop ply follows the unobstructed bishop attack pattern. -/
 theorem ordinary_bishop_of_validatePseudoLegalPly_ok
-    {board : Board} {ply : Ply} {pseudo : PseudoLegalPly}
+    {board : ChessBoard} {ply : Ply} {pseudo : PseudoLegalPly}
     (hValidate : validatePseudoLegalPly board ply = Except.ok pseudo)
     (hOrdinary : pseudo.effect = .ordinary)
     (hBishop : pseudo.piece.kind = .bishop) :
@@ -242,7 +242,7 @@ theorem ordinary_bishop_of_validatePseudoLegalPly_ok
 
 /-- An ordinary pseudo-legal rook ply follows the unobstructed rook attack pattern. -/
 theorem ordinary_rook_of_validatePseudoLegalPly_ok
-    {board : Board} {ply : Ply} {pseudo : PseudoLegalPly}
+    {board : ChessBoard} {ply : Ply} {pseudo : PseudoLegalPly}
     (hValidate : validatePseudoLegalPly board ply = Except.ok pseudo)
     (hOrdinary : pseudo.effect = .ordinary)
     (hRook : pseudo.piece.kind = .rook) :
@@ -258,7 +258,7 @@ theorem ordinary_rook_of_validatePseudoLegalPly_ok
 
 /-- An ordinary pseudo-legal queen ply follows the unobstructed queen attack pattern. -/
 theorem ordinary_queen_of_validatePseudoLegalPly_ok
-    {board : Board} {ply : Ply} {pseudo : PseudoLegalPly}
+    {board : ChessBoard} {ply : Ply} {pseudo : PseudoLegalPly}
     (hValidate : validatePseudoLegalPly board ply = Except.ok pseudo)
     (hOrdinary : pseudo.effect = .ordinary)
     (hQueen : pseudo.piece.kind = .queen) :
@@ -274,7 +274,7 @@ theorem ordinary_queen_of_validatePseudoLegalPly_ok
 
 /-- An ordinary pseudo-legal king ply follows the one-square king attack pattern. -/
 theorem ordinary_king_of_validatePseudoLegalPly_ok
-    {board : Board} {ply : Ply} {pseudo : PseudoLegalPly}
+    {board : ChessBoard} {ply : Ply} {pseudo : PseudoLegalPly}
     (hValidate : validatePseudoLegalPly board ply = Except.ok pseudo)
     (hOrdinary : pseudo.effect = .ordinary)
     (hKing : pseudo.piece.kind = .king) :
@@ -344,7 +344,7 @@ A successful pseudo-legal promotion is made by a pawn from its penultimate rank
 to its final rank, by either a single march or a pawn capture pattern.
 -/
 theorem promotion_data_of_validatePseudoLegalPly_ok
-    {board : Board} {ply : Ply} {pseudo : PseudoLegalPly} {kind : PieceKind}
+    {board : ChessBoard} {ply : Ply} {pseudo : PseudoLegalPly} {kind : PieceKind}
     (hValidate : validatePseudoLegalPly board ply = Except.ok pseudo)
     (hPromotion : pseudo.effect = .promotion kind) :
     pseudo.piece.kind = .pawn ∧
@@ -549,7 +549,7 @@ A successful pseudo-legal en-passant effect records the complete board-local
 pawn shape required for that capture.
 -/
 theorem enPassant_data_of_validatePseudoLegalPly_ok
-    {board : Board} {ply : Ply} {pseudo : PseudoLegalPly} {capturedPawn : Square}
+    {board : ChessBoard} {ply : Ply} {pseudo : PseudoLegalPly} {capturedPawn : Square}
     (hValidate : validatePseudoLegalPly board ply = Except.ok pseudo)
     (hEnPassant : pseudo.effect = .enPassant capturedPawn) :
     pseudo.piece.kind = .pawn ∧
@@ -685,7 +685,7 @@ theorem enPassant_data_of_validatePseudoLegalPly_ok
                   cases hCapturedEq
                   have hDstEmpty : board.get ply.dst = none := by
                     have hEmpty := hShapeData.2.1
-                    unfold Board.isEmpty at hEmpty
+                    unfold ChessBoard.isEmpty at hEmpty
                     match hDst : board.get ply.dst with
                     | none => rfl
                     | some dstPiece => simp [hDst] at hEmpty

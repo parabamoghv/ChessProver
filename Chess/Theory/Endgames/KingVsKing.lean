@@ -620,7 +620,7 @@ theorem kingMove_src_ne_dst
   exact fun hEq => kingMoveSquare_ne_turnKingSquare kk hEq.symm
 
 /-- The board obtained by executing the selected ordinary king ply. -/
-def kingMoveBoard (game : GameState) (kk : KingVsKingEndgameData game) : Board :=
+def kingMoveBoard (game : GameState) (kk : KingVsKingEndgameData game) : ChessBoard :=
   game.board.applyPlyEffect (kingMove game kk) .ordinary
 
 /-- After the selected ordinary ply, the moving king occupies the target square. -/
@@ -629,7 +629,7 @@ theorem kingMoveBoard_get_target
     (kingMoveBoard game kk).get (kingMoveSquare game kk) =
       some { color := game.turn, kind := .king } := by
   unfold kingMoveBoard kingMove
-  rw [Board.get_applyPlyEffect_ordinary_dst]
+  rw [ChessBoard.get_applyPlyEffect_ordinary_dst]
   exact kk.turnKing
 
 /-- After the selected ordinary ply, the source square is empty. -/
@@ -638,7 +638,7 @@ theorem kingMoveBoard_get_source
     (kingMoveBoard game kk).get kk.turnKingSquare = none := by
   unfold kingMoveBoard
   simpa only [kingMove] using
-    Board.get_applyPlyEffect_ordinary_src game.board (kingMove_src_ne_dst kk)
+    ChessBoard.get_applyPlyEffect_ordinary_src game.board (kingMove_src_ne_dst kk)
 
 /-- After the selected ordinary ply, the opponent king remains on its square. -/
 theorem kingMoveBoard_get_opponent
@@ -652,7 +652,7 @@ theorem kingMoveBoard_get_opponent
     unfold kingMove
     exact (kingMoveSquare_ne_opponentKingSquare kk).symm
   unfold kingMoveBoard
-  rw [Board.get_applyPlyEffect_ordinary_other game.board hSrc hDst]
+  rw [ChessBoard.get_applyPlyEffect_ordinary_other game.board hSrc hDst]
   exact kk.opponentKing
 
 /--
@@ -676,7 +676,7 @@ theorem kingMoveBoard_no_opponent_attacker_at
   · have hOther :
         (kingMoveBoard game kk).get square = game.board.get square := by
       unfold kingMoveBoard kingMove
-      exact Board.get_applyPlyEffect_ordinary_other game.board hSource hTarget
+      exact ChessBoard.get_applyPlyEffect_ordinary_other game.board hSource hTarget
     rw [hOther]
     have hEmpty : game.board.get square = none :=
       kk.empty_of_ne_turnKing_of_ne_opponentKing hSource hOpponent
@@ -709,7 +709,7 @@ theorem kingMoveBoard_target_not_attacked
 theorem kingMoveBoard_hasKingInCheck_eq_false
     {game : GameState} (kk : KingVsKingEndgameData game) :
     (kingMoveBoard game kk).hasKingInCheck game.turn = false := by
-  unfold Board.hasKingInCheck
+  unfold ChessBoard.hasKingInCheck
   match hAll :
       allSquares.all
         (fun square =>
@@ -1383,8 +1383,8 @@ theorem neitherColorCanCheckmate_of_isKingVsKingEndgame
 end KingVsKingCannotCheckmate
 
 -- /-- The empty board with the two kings placed on their classical home squares. -/
--- def canonicalKingVsKingBoard : Board :=
---   (Board.empty.set whiteKingHome (some { color := .white, kind := .king })).set
+-- def canonicalKingVsKingBoard : ChessBoard :=
+--   (ChessBoard.empty.set whiteKingHome (some { color := .white, kind := .king })).set
 --     blackKingHome
 --     (some { color := .black, kind := .king })
 

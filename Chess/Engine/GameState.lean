@@ -1,4 +1,4 @@
-import Chess.Engine.Board
+import Chess.Engine.ChessBoard
 import Chess.Engine.Movement
 import Chess.Engine.Ply
 
@@ -109,7 +109,7 @@ structure; those belong to a later play/history layer.
 -/
 structure GameState where
   /-- The current board. -/
-  board : Board
+  board : ChessBoard
   /-- The side to move. -/
   turn : Color
   /-- Historical castling rights for both sides. -/
@@ -126,13 +126,13 @@ namespace GameState
 
 /-- The standard chess starting state. -/
 def initial : GameState :=
-  { board := Board.initial
+  { board := ChessBoard.initial
     turn := .white
     castlingRights := CastlingRights.full
     enPassantTarget := none }
 
 /-- Replace the board while preserving all other state fields. -/
-def setBoard (game : GameState) (board : Board) : GameState :=
+def setBoard (game : GameState) (board : ChessBoard) : GameState :=
   { game with board := board }
 
 /-- Switch the side to move while preserving all other state fields. -/
@@ -155,7 +155,7 @@ section Api
 
 /-- The initial state uses the standard starting board. -/
 @[simp] theorem initial_board :
-    GameState.initial.board = Board.initial := rfl
+    GameState.initial.board = ChessBoard.initial := rfl
 
 /-- White moves first in the initial state. -/
 @[simp] theorem initial_turn :
@@ -170,19 +170,19 @@ section Api
     GameState.initial.enPassantTarget = none := rfl
 
 /-- Reading the board after `setBoard` returns the replacement board. -/
-@[simp] theorem board_setBoard (game : GameState) (board : Board) :
+@[simp] theorem board_setBoard (game : GameState) (board : ChessBoard) :
     (game.setBoard board).board = board := rfl
 
 /-- Updating the board preserves the side to move. -/
-@[simp] theorem turn_setBoard (game : GameState) (board : Board) :
+@[simp] theorem turn_setBoard (game : GameState) (board : ChessBoard) :
     (game.setBoard board).turn = game.turn := rfl
 
 /-- Updating the board preserves castling rights. -/
-@[simp] theorem castlingRights_setBoard (game : GameState) (board : Board) :
+@[simp] theorem castlingRights_setBoard (game : GameState) (board : ChessBoard) :
     (game.setBoard board).castlingRights = game.castlingRights := rfl
 
 /-- Updating the board preserves the en-passant target. -/
-@[simp] theorem enPassantTarget_setBoard (game : GameState) (board : Board) :
+@[simp] theorem enPassantTarget_setBoard (game : GameState) (board : ChessBoard) :
     (game.setBoard board).enPassantTarget = game.enPassantTarget := rfl
 
 /-- Switching turns changes the side to move to the opposite color. -/

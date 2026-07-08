@@ -1,6 +1,6 @@
 import Chess.Engine.Geometry
 import Chess.Engine.Piece
-import Chess.Engine.Board
+import Chess.Engine.ChessBoard
 import Chess.Engine.Ply
 import Chess.Engine.Execution
 import Chess.Engine.Movement

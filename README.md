@@ -67,14 +67,14 @@ The engine is layered so that board execution, chess movement, game-state
 legality, and played-game history stay separate:
 
 ```text
-Geometry -> Piece -> Board -> Ply -> Execution -> Movement -> PseudoLegal
-                     Board + Piece -> GameState
+Geometry -> Piece -> ChessBoard -> Ply -> Execution -> Movement -> PseudoLegal
+                     ChessBoard + Piece -> GameState
                      PseudoLegal + GameState -> Legal -> Game -> CLI
 ```
 
 The board is a concrete 64-cell vector in FEN order: `a8`, `b8`, ..., `h8`,
 then rank by rank down to `h1`. The public API is square-based, so most code
-uses `Board.get`, `Board.set`, `Board.remove`, and execution helpers rather
+uses `ChessBoard.get`, `ChessBoard.set`, `ChessBoard.remove`, and execution helpers rather
 than direct vector indexing.
 
 ```lean
@@ -84,7 +84,7 @@ structure Square where
   file : BoardIndex
   rank : BoardIndex
 
-structure Board where
+structure ChessBoard where
   cells : Vector (Option Piece) 64
 
 structure Ply where
@@ -152,7 +152,7 @@ The main entry points are:
 
 ```lean
 validatePseudoLegalPly :
-  Board -> Ply -> Except PseudoLegalPlyError PseudoLegalPly
+  ChessBoard -> Ply -> Except PseudoLegalPlyError PseudoLegalPly
 
 validateLegalPly :
   GameState -> Ply -> Except LegalPlyError LegalPly
@@ -182,7 +182,7 @@ decide legal plies from the current position:
 
 ```lean
 structure GameState where
-  board : Board
+  board : ChessBoard
   turn : Color
   castlingRights : CastlingRights
   enPassantTarget : Option Square
@@ -270,7 +270,7 @@ Chess/
   Engine/
     Geometry.lean
     Piece.lean
-    Board.lean
+    ChessBoard.lean
     Ply.lean
     Execution.lean
     Movement.lean
@@ -306,7 +306,7 @@ scripts/
 ```
 
 See [Roadmap.md](Roadmap.md) for detailed design notes and future proof goals.
-[BoardRefactor.md](BoardRefactor.md) records the vector board migration.
+[ChessBoardRefactor.md](ChessBoardRefactor.md) records the vector chess-board migration.
 
 ## Thanks
 

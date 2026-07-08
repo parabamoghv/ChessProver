@@ -168,7 +168,7 @@ def rankLabel (rank : BoardIndex) : String :=
 
 /-- Render a square using the supplied piece renderer and empty-square text. -/
 def renderSquareWith
-    (pieceChar : Piece → Char) (empty : Square → String) (board : Board) (square : Square) :
+    (pieceChar : Piece → Char) (empty : Square → String) (board : ChessBoard) (square : Square) :
     String :=
   match board.get square with
   | some piece => String.singleton (pieceChar piece)
@@ -176,7 +176,7 @@ def renderSquareWith
 
 /-- Render one board rank using the supplied square renderer. -/
 def renderRankWith
-    (pieceChar : Piece → Char) (empty : Square → String) (board : Board) (rank : BoardIndex) :
+    (pieceChar : Piece → Char) (empty : Square → String) (board : ChessBoard) (rank : BoardIndex) :
     String :=
   rankLabel rank ++ " " ++
     joinWith " "
@@ -185,14 +185,14 @@ def renderRankWith
 
 /-- Render a board using the supplied piece renderer and empty-square text. -/
 def renderBoardWith
-    (pieceChar : Piece → Char) (empty : Square → String) (board : Board) :
+    (pieceChar : Piece → Char) (empty : Square → String) (board : ChessBoard) :
     String :=
   joinWith "\n"
     (displayRanks.map (renderRankWith pieceChar empty board) ++
       ["  a b c d e f g h"])
 
 /-- Render a board with letters: white uppercase, black lowercase. -/
-def renderBoardSimple (board : Board) : String :=
+def renderBoardSimple (board : ChessBoard) : String :=
   renderBoardWith pieceSimpleChar (fun _ => ".") board
 
 /-- Render a piece as a Unicode chess-symbol cell. -/
@@ -205,7 +205,7 @@ def emptySquareDotCell (square : Square) : String :=
 
 /-- Render a square as a string cell. -/
 def renderSquareCellWith
-    (pieceCell : Piece → String) (empty : Square → String) (board : Board) (square : Square) :
+    (pieceCell : Piece → String) (empty : Square → String) (board : ChessBoard) (square : Square) :
     String :=
   match board.get square with
   | some piece => pieceCell piece
@@ -213,7 +213,7 @@ def renderSquareCellWith
 
 /-- Render one board rank using string cells. -/
 def renderRankCellsWith
-    (pieceCell : Piece → String) (empty : Square → String) (board : Board) (rank : BoardIndex) :
+    (pieceCell : Piece → String) (empty : Square → String) (board : ChessBoard) (rank : BoardIndex) :
     String :=
   rankLabel rank ++ " " ++
     joinWith " "
@@ -222,13 +222,13 @@ def renderRankCellsWith
 
 /-- Render a board using string cells and a custom file footer. -/
 def renderBoardCellsWith
-    (pieceCell : Piece → String) (empty : Square → String) (footer : String) (board : Board) :
+    (pieceCell : Piece → String) (empty : Square → String) (footer : String) (board : ChessBoard) :
     String :=
   joinWith "\n"
     (displayRanks.map (renderRankCellsWith pieceCell empty board) ++ [footer])
 
 /-- Render a board with Unicode chess symbols. -/
-def renderBoardBeautiful (board : Board) : String :=
+def renderBoardBeautiful (board : ChessBoard) : String :=
   renderBoardCellsWith pieceBeautifulCell emptySquareDotCell "  a b c d e f g h" board
 
 /-- Render a game in simple letter mode. -/
@@ -333,8 +333,8 @@ inductive FenError where
 
 /-- A fully parsed FEN record before conversion to the engine's `Game` type. -/
 structure ParsedFen where
-  /-- Board placement from the first FEN field. -/
-  board : Board
+  /-- ChessBoard placement from the first FEN field. -/
+  board : ChessBoard
   /-- Active color from the second FEN field. -/
   turn : Color
   /-- Castling rights from the third FEN field. -/
@@ -390,7 +390,7 @@ def isFenEmptyDigit : Char → Bool
 /-- Parse one FEN rank into the supplied board. -/
 def parseFenRankChars
     (rankText : String) (rank : Nat) :
-    List Char → Nat → Bool → Board → Except FenError Board
+    List Char → Nat → Bool → ChessBoard → Except FenError ChessBoard
   | [], file, _, board =>
       if file = 8 then
         Except.ok board
@@ -420,15 +420,15 @@ def parseFenRankChars
                   (board.set square (some piece))
 
 /-- Parse one FEN rank into the supplied board. -/
-def parseFenRank (rankText : String) (rank : Nat) (board : Board) :
-    Except FenError Board :=
+def parseFenRank (rankText : String) (rank : Nat) (board : ChessBoard) :
+    Except FenError ChessBoard :=
   parseFenRankChars rankText rank rankText.toList 0 false board
 
 /-- Parse the board-placement field of a full FEN string. -/
-def parseFenBoard (input : String) : Except FenError Board :=
+def parseFenBoard (input : String) : Except FenError ChessBoard :=
   match input.splitOn "/" with
   | [rank8, rank7, rank6, rank5, rank4, rank3, rank2, rank1] =>
-      match parseFenRank rank8 7 Board.empty with
+      match parseFenRank rank8 7 ChessBoard.empty with
       | Except.error error => Except.error error
       | Except.ok board =>
           match parseFenRank rank7 6 board with
@@ -615,7 +615,7 @@ The engine stores a target only when the side to move has an actual adjacent
 pawn able to use it.
 -/
 def normalizeFenEnPassantTarget
-    (board : Board) (turn : Color) : Option Square → Option Square
+    (board : ChessBoard) (turn : Color) : Option Square → Option Square
   | none => none
   | some target =>
       let movedColor := turn.other
