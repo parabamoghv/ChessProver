@@ -1,4 +1,4 @@
-import Chess.Engine.ChessBoard
+import Chess.Theory.Engine.ChessBoard
 import Chess.Engine.Ply
 
 namespace Chess

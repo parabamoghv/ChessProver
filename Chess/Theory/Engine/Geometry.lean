@@ -11,7 +11,6 @@ namespace Theory
 namespace Engine
 
 namespace Geometry
-
 /-- Two squares have file distance zero exactly when their files agree. -/
 theorem fileDistance_eq_zero_iff (a b : Square) :
     Square.fileDistance a b = 0 ↔ a.file = b.file := by

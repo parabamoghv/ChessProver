@@ -194,86 +194,6 @@ theorem ext
   rw [hIndex] at hGet
   exact hGet
 
-/-- Reading any square on the empty board returns no piece. -/
-@[simp] theorem get_empty (square : Square) :
-    ChessBoard.empty.get square = none := by
-  unfold empty get Vector.get Vector.ofFn
-  rw [Array.getElem_ofFn]
-
-/-- Reading a square after setting that same square returns the new contents. -/
-@[simp] theorem get_set_same
-    (board : ChessBoard) (square : Square) (piece : Option Piece) :
-    (board.set square piece).get square = piece := by
-  unfold get set Vector.get Vector.set
-  simp
-
-/-- Reading a different square after setting leaves that square unchanged. -/
-theorem get_set_other
-    (board : ChessBoard) {setSquare getSquare : Square} (piece : Option Piece)
-    (h : getSquare ≠ setSquare) :
-    (board.set setSquare piece).get getSquare = board.get getSquare := by
-  unfold get set Vector.get Vector.set
-  exact Array.getElem_set_ne (xs := board.cells.toArray) (i := (fenIndex setSquare).val)
-    (h' := by simp) (v := piece) (j := (fenIndex getSquare).val) (pj := by simp)
-    (h := by
-      intro hIndex
-      apply h
-      apply fenIndex_injective
-      apply Fin.ext
-      omega)
-
-/-- Setting an empty-board square to empty leaves the empty board unchanged. -/
-@[simp] theorem set_empty_none (square : Square) :
-    ChessBoard.empty.set square none = ChessBoard.empty := by
-  apply ChessBoard.ext
-  intro getSquare
-  by_cases h : getSquare = square
-  · subst h
-    simpa only [get_empty] using get_set_same ChessBoard.empty getSquare none
-  · exact get_set_other ChessBoard.empty none h
-
-/-- Removing a piece makes that square empty. -/
-@[simp] theorem get_remove_same (board : ChessBoard) (square : Square) :
-    (board.remove square).get square = none := by
-  simp only [remove, get_set_same]
-
-/-- Removing a different square leaves this square unchanged. -/
-theorem get_remove_other
-    (board : ChessBoard) {removeSquare getSquare : Square}
-    (h : getSquare ≠ removeSquare) :
-    (board.remove removeSquare).get getSquare = board.get getSquare := by
-  simp only [remove, ne_eq, h, not_false_eq_true, get_set_other]
-
-/-- Moving a piece to a different square empties the source square. -/
-theorem get_movePiece_src
-    (board : ChessBoard) {src dst : Square} (h : src ≠ dst) :
-    (board.movePiece src dst).get src = none := by
-  unfold movePiece
-  rw [get_set_other]
-  · exact get_set_same board src none
-  · exact h
-
-/-- Moving a piece fills the target square with the original source contents. -/
-@[simp] theorem get_movePiece_dst (board : ChessBoard) (src dst : Square) :
-    (board.movePiece src dst).get dst = board.get src := by
-  simp only [movePiece, get_set_same]
-
-/-- Moving a piece leaves every square other than the source and target unchanged. -/
-theorem get_movePiece_other
-    (board : ChessBoard) {src dst square : Square}
-    (hSrc : square ≠ src) (hDst : square ≠ dst) :
-    (board.movePiece src dst).get square = board.get square := by
-  unfold movePiece
-  rw [get_set_other]
-  · rw [get_set_other]
-    exact hSrc
-  · exact hDst
-
-/-- The empty board has no pieces of any color and kind. -/
-@[simp] theorem pieceCount_empty (color : Color) (kind : PieceKind) :
-    ChessBoard.empty.pieceCount color kind = 0 := by
-  simp [pieceCount]
-
 section InitialCounts
 
 /-- Each side starts with two rooks. -/
@@ -308,11 +228,6 @@ theorem initial_pawnCount (color : Color) :
 
 end InitialCounts
 
-/-- The empty board has no king square for either color. -/
-@[simp] theorem kingSquare?_empty (color : Color) :
-    ChessBoard.empty.kingSquare? color = none := by
-  simp [kingSquare?]
-
 section ToPieceList
 
 /-- The canonical piece list unfolds to a `filterMap` over all squares. -/
@@ -322,11 +237,6 @@ theorem toPieceList_eq_filterMap (board : ChessBoard) :
         match board.get square with
         | none => none
         | some piece => some (square, piece)) := rfl
-
-/-- The empty board has an empty canonical piece list. -/
-@[simp] theorem toPieceList_empty :
-    ChessBoard.empty.toPieceList = [] := by
-  simp [toPieceList]
 
 /-- Membership in the canonical piece list is exactly occupied-square lookup. -/
 theorem mem_toPieceList_iff
@@ -482,13 +392,6 @@ theorem pathClear_eq_all (board : ChessBoard) (src dst : Square) :
 theorem pathClear_comm (board : ChessBoard) (src dst : Square) :
     board.pathClear src dst = board.pathClear dst src := by
   simp [pathClear, betweenOnLine_comm src dst]
-
-/-- Every path is clear on the empty board. -/
-@[simp] theorem pathClear_empty (src dst : Square) :
-    ChessBoard.empty.pathClear src dst := by
-  simp only [pathClear, isEmpty, get_empty, Option.isNone_none, Bool.or_true, List.all_eq_true]
-  intro square hSquare
-  trivial
 
 end Paths
 

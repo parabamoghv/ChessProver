@@ -299,7 +299,6 @@ theorem stepUpOrDown_ne_self (rank : BoardIndex) :
     simp only [BoardIndex.toNat] at hNat
     by_cases h : rankNat = 7
     · simp [h] at hNat
-      omega
     · simp [h] at hNat
 
 /-- The horizontal coordinate step changes the coordinate. -/
@@ -313,7 +312,6 @@ theorem stepRightOrLeft_ne_self (file : BoardIndex) :
     simp only [BoardIndex.toNat] at hNat
     by_cases h : fileNat = 7
     · simp [h] at hNat
-      omega
     · simp [h] at hNat
 
 /-- A vertical step changes the square. -/
@@ -417,7 +415,6 @@ theorem kingAttacksSquare_verticalStep (src : Square) :
     omega
   have hRank : Square.rankDistance src (verticalStep src) <= 1 := by
     rw [rankDistance_self_verticalStep]
-    omega
   have hNe : src ≠ verticalStep src := by
     exact fun hEq => verticalStep_ne_self src hEq.symm
   have hNeDecide : decide (src ≠ verticalStep src) = true := decide_eq_true hNe
@@ -429,7 +426,6 @@ theorem kingAttacksSquare_horizontalStep (src : Square) :
   unfold Movement.kingAttacksSquare Square.adjacent
   have hFile : Square.fileDistance src (horizontalStep src) <= 1 := by
     rw [fileDistance_self_horizontalStep]
-    omega
   have hRank : Square.rankDistance src (horizontalStep src) <= 1 := by
     rw [rankDistance_self_horizontalStep]
     omega
