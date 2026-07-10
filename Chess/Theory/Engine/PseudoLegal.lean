@@ -1,5 +1,7 @@
-import Chess.Engine.PseudoLegal
+import Chess.Theory.Engine.API_PseudoLegal
 import Chess.Theory.Engine.Geometry
+import Chess.Theory.Engine.ChessBoard
+import Chess.Theory.Engine.Movement
 
 namespace Chess
 

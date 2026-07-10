@@ -1,4 +1,6 @@
-import Chess.Engine.Legal
+import Chess.Theory.Engine.API_Legal
+import Chess.Theory.Engine.Piece
+import Chess.Theory.Engine.Execution
 import Chess.Theory.Engine.PseudoLegal
 
 namespace Chess

@@ -1,6 +1,8 @@
 import Chess.Engine.Geometry
 import Chess.Engine.Piece
 
+/-! Executable ply definitions. The theorem API is in `Chess.Theory.Engine.Ply`. -/
+
 namespace Chess
 
 /-- A raw ply request: source, destination, and an optional promotion choice. -/
@@ -18,20 +20,6 @@ namespace Ply
 /-- Whether the raw ply contains a promotion request. -/
 def requestsPromotion (ply : Ply) : Bool :=
   ply.promotion.isSome
-
-section Api
-
-/-- A ply with no promotion field does not request promotion. -/
-@[simp] theorem requestsPromotion_none {src dst : Square} :
-    ¬ ({ src, dst, promotion := none } : Ply).requestsPromotion := by
-  intro h
-  cases h
-
-/-- A ply with a promotion kind requests promotion. -/
-@[simp] theorem requestsPromotion_some {src dst : Square} {kind : PieceKind} :
-    ({ src, dst, promotion := some kind } : Ply).requestsPromotion := rfl
-
-end Api
 
 end Ply
 
@@ -85,59 +73,6 @@ def isCastle : PlyEffect → Bool
   | promotion _ => false
   | enPassant _ => false
   | castle _ _ => true
-
-section Api
-
-/-- The ordinary effect is ordinary. -/
-@[simp] theorem ordinary_isOrdinary :
-    PlyEffect.ordinary.isOrdinary := rfl
-
-/-- A promotion effect is not ordinary. -/
-@[simp] theorem promotion_not_isOrdinary (kind : PieceKind) :
-    ¬ (PlyEffect.promotion kind).isOrdinary := by
-  intro h
-  cases h
-
-/-- An en-passant effect is not ordinary. -/
-@[simp] theorem enPassant_not_isOrdinary (capturedPawn : Square) :
-    ¬ (PlyEffect.enPassant capturedPawn).isOrdinary := by
-  intro h
-  cases h
-
-/-- A castling effect is not ordinary. -/
-@[simp] theorem castle_not_isOrdinary (rookSrc rookDst : Square) :
-    ¬ (PlyEffect.castle rookSrc rookDst).isOrdinary := by
-  intro h
-  cases h
-
-/-- A promotion effect is promotion. -/
-@[simp] theorem promotion_isPromotion (kind : PieceKind) :
-    (PlyEffect.promotion kind).isPromotion := rfl
-
-/-- The ordinary effect is not promotion. -/
-@[simp] theorem ordinary_not_isPromotion :
-    ¬ PlyEffect.ordinary.isPromotion := by
-  decide
-
-/-- An en-passant effect is en passant. -/
-@[simp] theorem enPassant_isEnPassant (capturedPawn : Square) :
-    (PlyEffect.enPassant capturedPawn).isEnPassant := rfl
-
-/-- The ordinary effect is not en passant. -/
-@[simp] theorem ordinary_not_isEnPassant :
-    ¬ PlyEffect.ordinary.isEnPassant := by
-  decide
-
-/-- A castling effect is castling. -/
-@[simp] theorem castle_isCastle (rookSrc rookDst : Square) :
-    (PlyEffect.castle rookSrc rookDst).isCastle := rfl
-
-/-- The ordinary effect is not castling. -/
-@[simp] theorem ordinary_not_isCastle :
-    ¬ PlyEffect.ordinary.isCastle := by
-  decide
-
-end Api
 
 end PlyEffect
 

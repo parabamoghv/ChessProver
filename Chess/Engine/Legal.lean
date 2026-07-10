@@ -3,6 +3,8 @@ import Chess.Engine.GameState
 import Chess.Engine.Movement
 import Chess.Engine.PseudoLegal
 
+/-! Executable legal validation and status. The theorem API is in `Chess.Theory.Engine.Legal`. -/
+
 namespace Chess
 
 namespace ChessBoard
@@ -21,19 +23,6 @@ def hasKingInCheck (board : ChessBoard) (color : Color) : Bool :=
         pieceColor != color || Movement.isSquareAttackedBy board color.other square
     | _ => true
 
-section CheckApi
-
-/-- On the empty board, the king of either color is trivially unsafe. -/
-@[simp] theorem hasKingInCheck_empty (color : Color) :
-    ChessBoard.empty.hasKingInCheck color := by
-  simp [hasKingInCheck]
-
-/-- No king is in check on the initial board. -/
-@[simp] theorem hasKingInCheck_initial (color : Color) :
-    ChessBoard.initial.hasKingInCheck color = false := by
-  cases color <;> native_decide
-
-end CheckApi
 
 end ChessBoard
 
@@ -205,28 +194,6 @@ def validateTurn (game : GameState) (pseudo : PseudoLegalPly) :
   else
     Except.error .wrongTurn
 
-section TurnApi
-
-/-- If turn validation succeeds, the pseudo-legal source piece has the side to move. -/
-theorem turn_eq_of_validateTurn_ok
-    {game : GameState} {pseudo : PseudoLegalPly} {u : Unit}
-    (h : validateTurn game pseudo = Except.ok u) :
-    pseudo.piece.color = game.turn := by
-  cases u
-  unfold validateTurn at h
-  by_cases hTurn : pseudo.piece.color = game.turn
-  · exact hTurn
-  · simp [hTurn] at h
-
-/-- If the pseudo-legal source piece has the wrong color, turn validation fails. -/
-theorem validateTurn_error_of_wrong_turn
-    {game : GameState} {pseudo : PseudoLegalPly}
-    (h : pseudo.piece.color ≠ game.turn) :
-    validateTurn game pseudo = Except.error .wrongTurn := by
-  unfold validateTurn
-  simp [h]
-
-end TurnApi
 
 /-- Validate stateful castling rights for a pseudo-legal ply. -/
 def validateCastlingRight (game : GameState) (pseudo : PseudoLegalPly) :
@@ -410,38 +377,6 @@ def result? (game : GameState) : Option GameStateResult :=
   else
     none
 
-section StatusApi
-
-/-- `inCheck` is the current-turn king-safety predicate on the board. -/
-@[simp] theorem inCheck_eq (game : GameState) :
-    inCheck game = game.board.hasKingInCheck game.turn := rfl
-
-/-- `hasLegalPly` searches candidates and stops after the first legal ply. -/
-@[simp] theorem hasLegalPly_eq (game : GameState) :
-    hasLegalPly game = Legal.candidatePlies.any fun ply => (Legal.legalPly? game ply).isSome := rfl
-
-/-- `hasNoLegalPly` is the negation of the early-exit legal-ply search. -/
-@[simp] theorem hasNoLegalPly_eq (game : GameState) :
-    hasNoLegalPly game = !hasLegalPly game := rfl
-
-/-- Ply-based game over is exactly having no legal plies. -/
-@[simp] theorem isGameOverByPlies_eq (game : GameState) :
-    isGameOverByPlies game = hasNoLegalPly game := rfl
-
-/-- State-local results are computed from check and legal-ply availability. -/
-@[simp] theorem result?_eq (game : GameState) :
-    result? game =
-      let checked := game.inCheck
-      let hasMove := game.hasLegalPly
-      if !hasMove then
-        if checked then
-          some (.checkmate game.turn.other)
-        else
-          some .stalemate
-      else
-        none := rfl
-
-end StatusApi
 
 end Status
 

@@ -1,5 +1,7 @@
 import Chess.Engine.Game
 
+/-! Executable CLI support. The theorem companion is `Chess.Theory.Engine.CLI`. -/
+
 namespace Chess
 
 namespace CLI

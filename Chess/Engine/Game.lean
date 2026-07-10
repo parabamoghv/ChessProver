@@ -1,5 +1,7 @@
 import Chess.Engine.Legal
 
+/-! Executable played-game state. The theorem API is in `Chess.Theory.Engine.Game`. -/
+
 namespace Chess
 
 /-- Errors produced by the play/history layer. -/
@@ -115,21 +117,6 @@ def playPly (game : Game) (ply : Ply) : Except GameError Game :=
             history := legal.next :: game.history
             halfmoveClock := nextHalfmoveClock game legal }
 
-section Api
-
-/-- The initial game starts from the initial game state. -/
-@[simp] theorem initial_current :
-    Game.initial.current = GameState.initial := rfl
-
-/-- The initial game history contains exactly the initial game state. -/
-@[simp] theorem initial_history :
-    Game.initial.history = [GameState.initial] := rfl
-
-/-- The initial halfmove clock is zero. -/
-@[simp] theorem initial_halfmoveClock :
-    Game.initial.halfmoveClock = 0 := rfl
-
-end Api
 
 end Game
 

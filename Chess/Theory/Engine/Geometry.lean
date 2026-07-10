@@ -1,4 +1,4 @@
-import Chess.Engine.Geometry
+import Chess.Theory.Engine.API_Geometry
 
 /-!
   Engine-level geometry facts for chess theory.

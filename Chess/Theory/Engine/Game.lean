@@ -1,4 +1,4 @@
-import Chess.Engine.Game
+import Chess.Theory.Engine.API_Game
 import Chess.Theory.Engine.Legal
 
 namespace Chess

@@ -1,4 +1,4 @@
-import Chess.Engine.ChessBoard
+import Chess.Theory.Engine.API_ChessBoard
 import Chess.Theory.GameTheory.Board
 
 open GameTheory
