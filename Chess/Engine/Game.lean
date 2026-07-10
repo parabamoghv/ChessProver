@@ -22,6 +22,15 @@ inductive GameResult where
   | fiftyMoveRule
   deriving Repr, DecidableEq
 
+namespace GameStateResult
+
+/-- Lift a position-local terminal result into the full game-result type. -/
+def toGameResult : GameStateResult → GameResult
+  | .checkmate winner => .checkmate winner
+  | .stalemate => .stalemate
+
+end GameStateResult
+
 /--
 A played game state.
 
@@ -59,14 +68,10 @@ def isFiftyMoveRule (game : Game) : Bool :=
 
 /-- The terminal result, if the game has ended. -/
 def result? (game : Game) : Option GameResult :=
-  let checked := game.current.inCheck
-  let hasMove := game.current.hasLegalPly
-  if !hasMove then
-    if checked then
-      some (.checkmate game.current.turn.other)
-    else
-      some .stalemate
-  else if game.isThreefoldRepetition then
+  match game.current.result? with
+  | some result => some result.toGameResult
+  | none =>
+  if game.isThreefoldRepetition then
     some .threefoldRepetition
   else if game.isFiftyMoveRule then
     some .fiftyMoveRule

@@ -55,6 +55,14 @@ inductive LegalPlyError where
   | kingLeftInCheck
   deriving Repr, DecidableEq
 
+/-- Terminal results determined by a single legal chess position. -/
+inductive GameStateResult where
+  /-- The side to move is checkmated, so `winner` has won. -/
+  | checkmate (winner : Color)
+  /-- The side to move has no legal ply but is not in check. -/
+  | stalemate
+  deriving Repr, DecidableEq
+
 /--
 A certificate that a ply is legal in a game state.
 
@@ -385,6 +393,23 @@ def isStalemate (game : GameState) : Bool :=
   else
     hasNoLegalPly game
 
+/--
+The terminal result determined by the current position alone.
+
+This covers the legal-move terminal cases: checkmate and stalemate.  History
+and clock based draw rules are handled by the higher-level `Game.result?`.
+-/
+def result? (game : GameState) : Option GameStateResult :=
+  let checked := game.inCheck
+  let hasMove := game.hasLegalPly
+  if !hasMove then
+    if checked then
+      some (.checkmate game.turn.other)
+    else
+      some .stalemate
+  else
+    none
+
 section StatusApi
 
 /-- `inCheck` is the current-turn king-safety predicate on the board. -/
@@ -402,6 +427,19 @@ section StatusApi
 /-- Ply-based game over is exactly having no legal plies. -/
 @[simp] theorem isGameOverByPlies_eq (game : GameState) :
     isGameOverByPlies game = hasNoLegalPly game := rfl
+
+/-- State-local results are computed from check and legal-ply availability. -/
+@[simp] theorem result?_eq (game : GameState) :
+    result? game =
+      let checked := game.inCheck
+      let hasMove := game.hasLegalPly
+      if !hasMove then
+        if checked then
+          some (.checkmate game.turn.other)
+        else
+          some .stalemate
+      else
+        none := rfl
 
 end StatusApi
 

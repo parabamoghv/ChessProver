@@ -9,12 +9,14 @@ import Chess.Engine.PseudoLegal
 import Chess.Engine.Legal
 import Chess.Engine.Game
 import Chess.Engine.CLI
-import Chess.Theory.Board
+import Chess.Theory.GameTheory.Board
+import Chess.Theory.GameTheory.Game
 import Chess.Theory.Engine.ChessBoard
 import Chess.Theory.Engine.PseudoLegal
 import Chess.Theory.Engine.Legal
 import Chess.Theory.Engine.Game
 import Chess.Theory.Engine.Geometry
+import Chess.Theory.Engine.TurnGame
 import Chess.Theory.OneStep
 import Chess.Theory.Reachability
 import Chess.Theory.Endgames.KingVsKing

@@ -15,8 +15,25 @@ theorem result?_eq_checkmate_of_isCheckmate_eq_true
     GameState.inCheck_eq_true_of_isCheckmate_eq_true h
   have hPly : game.current.hasLegalPly = false :=
     GameState.hasLegalPly_eq_false_of_isCheckmate_eq_true h
-  unfold result?
-  simp only [hCheck, hPly, Bool.not_false, ↓reduceIte]
+  have hState :
+      game.current.result? =
+        some (GameStateResult.checkmate game.current.turn.other) := by
+    unfold GameState.result?
+    rw [hCheck, hPly]
+    simp
+  change
+    (match game.current.result? with
+    | some result => some result.toGameResult
+    | none =>
+        if game.isThreefoldRepetition then
+          some .threefoldRepetition
+        else if game.isFiftyMoveRule then
+          some .fiftyMoveRule
+        else
+          none) =
+      some (.checkmate game.current.turn.other)
+  rw [hState]
+  rfl
 
 /-- A stalemated non-checkmate game reports stalemate. -/
 theorem result?_eq_stalemate_of_isCheckmate_eq_false_of_isStalemate_eq_true
@@ -28,8 +45,24 @@ theorem result?_eq_stalemate_of_isCheckmate_eq_false_of_isStalemate_eq_true
     GameState.inCheck_eq_false_of_isStalemate_eq_true hStale
   have hPly : game.current.hasLegalPly = false :=
     GameState.hasLegalPly_eq_false_of_isStalemate_eq_true hStale
-  unfold result?
-  simp only [hCheck, hPly, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
+  have hState :
+      game.current.result? = some GameStateResult.stalemate := by
+    unfold GameState.result?
+    rw [hCheck, hPly]
+    simp
+  change
+    (match game.current.result? with
+    | some result => some result.toGameResult
+    | none =>
+        if game.isThreefoldRepetition then
+          some .threefoldRepetition
+        else if game.isFiftyMoveRule then
+          some .fiftyMoveRule
+        else
+          none) =
+      some .stalemate
+  rw [hState]
+  rfl
 
 /-- A nonterminal game has no result. -/
 theorem result?_eq_none_of_isTerminal_eq_false

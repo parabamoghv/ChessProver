@@ -1,7 +1,7 @@
 import Mathlib.Data.Finset.Basic
 import Mathlib.Data.Fintype.Basic
 
-namespace Chess
+namespace GameTheory
 
 /--
 A `Board B I X` exhibits `B` as a product of `I`-indexed cells with contents
@@ -61,7 +61,7 @@ def eqOn [DecidableEq I] (b₁ b₂ : B) (indices : Finset I) : Prop :=
 
 /-- Scoped notation for board equality restricted to a finite set of indices. -/
 scoped[Board] notation:50 b₁ " =_[" board ", " indices "] " b₂ =>
-  Chess.Board.eqOn board b₁ b₂ indices
+  GameTheory.Board.eqOn board b₁ b₂ indices
 
 /-- Agreement on every index of a finite index type determines board equality. -/
 theorem eq_of_eqOn_univ
@@ -245,4 +245,4 @@ theorem get_move_other
 
 end Board
 
-end Chess
+end GameTheory

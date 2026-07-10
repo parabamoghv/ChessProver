@@ -1,5 +1,7 @@
 import Chess.Engine.ChessBoard
-import Chess.Theory.Board
+import Chess.Theory.GameTheory.Board
+
+open GameTheory
 
 namespace Chess
 namespace ChessBoard
