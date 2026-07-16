@@ -371,9 +371,6 @@ theorem rankDistance_self_verticalStep (src : Square) :
           native_decide
         · simp [verticalStep, stepUpOrDown, hTop, Square.rankDistance, Square.rankDelta,
             Square.rankInt, BoardIndex.toInt, BoardIndex.toNat]
-          have hEq : ((rankNat : Int) + 1 - (rankNat : Int)) = 1 := by
-            omega
-          rw [hEq]
           native_decide
 
 /-- A horizontal step has file distance one from the source. -/
@@ -392,9 +389,6 @@ theorem fileDistance_self_horizontalStep (src : Square) :
           native_decide
         · simp [horizontalStep, stepRightOrLeft, hRight, Square.fileDistance, Square.fileDelta,
             Square.fileInt, BoardIndex.toInt, BoardIndex.toNat]
-          have hEq : ((fileNat : Int) + 1 - (fileNat : Int)) = 1 := by
-            omega
-          rw [hEq]
           native_decide
 
 /-- A horizontal step has zero rank distance from the source. -/
@@ -407,9 +401,9 @@ theorem rankDistance_self_horizontalStep (src : Square) :
     native_decide
 
 /-- A vertical step is an ordinary king attack. -/
-theorem kingAttacksSquare_verticalStep (src : Square) :
-    Movement.kingAttacksSquare src (verticalStep src) = true := by
-  unfold Movement.kingAttacksSquare Square.adjacent
+theorem isKingAttackSquare_verticalStep (src : Square) :
+    Movement.isKingAttackSquare src (verticalStep src) = true := by
+  unfold Movement.isKingAttackSquare Square.adjacent
   have hFile : Square.fileDistance src (verticalStep src) <= 1 := by
     rw [fileDistance_self_verticalStep]
     omega
@@ -421,9 +415,9 @@ theorem kingAttacksSquare_verticalStep (src : Square) :
   simp only [hFile, hRank, hNeDecide, decide_true, Bool.true_and]
 
 /-- A horizontal step is an ordinary king attack. -/
-theorem kingAttacksSquare_horizontalStep (src : Square) :
-    Movement.kingAttacksSquare src (horizontalStep src) = true := by
-  unfold Movement.kingAttacksSquare Square.adjacent
+theorem isKingAttackSquare_horizontalStep (src : Square) :
+    Movement.isKingAttackSquare src (horizontalStep src) = true := by
+  unfold Movement.isKingAttackSquare Square.adjacent
   have hFile : Square.fileDistance src (horizontalStep src) <= 1 := by
     rw [fileDistance_self_horizontalStep]
   have hRank : Square.rankDistance src (horizontalStep src) <= 1 := by
@@ -441,11 +435,11 @@ it outside the opponent king's attack.
 theorem king_does_not_attack_verticalStep_of_fileDistance_gt_one
     {src opponent : Square}
     (hFile : Square.fileDistance src opponent > 1) :
-    Movement.kingAttacksSquare opponent (verticalStep src) = false := by
+    Movement.isKingAttackSquare opponent (verticalStep src) = false := by
   have hFar : Square.fileDistance opponent (verticalStep src) > 1 := by
     rw [Square.fileDistance_comm opponent (verticalStep src), fileDistance_verticalStep]
     exact hFile
-  unfold Movement.kingAttacksSquare Square.adjacent
+  unfold Movement.isKingAttackSquare Square.adjacent
   have hNotFile : ¬ Square.fileDistance opponent (verticalStep src) <= 1 := by
     omega
   simp only [hNotFile, decide_false, Bool.false_and]
@@ -457,11 +451,11 @@ keeps it outside the opponent king's attack.
 theorem king_does_not_attack_horizontalStep_of_rankDistance_gt_one
     {src opponent : Square}
     (hRank : Square.rankDistance src opponent > 1) :
-    Movement.kingAttacksSquare opponent (horizontalStep src) = false := by
+    Movement.isKingAttackSquare opponent (horizontalStep src) = false := by
   have hFar : Square.rankDistance opponent (horizontalStep src) > 1 := by
     rw [Square.rankDistance_comm opponent (horizontalStep src), rankDistance_horizontalStep]
     exact hRank
-  unfold Movement.kingAttacksSquare Square.adjacent
+  unfold Movement.isKingAttackSquare Square.adjacent
   have hNotRank : ¬ Square.rankDistance opponent (horizontalStep src) <= 1 := by
     omega
   simp only [hNotRank, decide_false, Bool.and_false, Bool.false_and]
@@ -553,20 +547,20 @@ theorem kingMoveSquare_empty
     (kingMoveSquare_ne_opponentKingSquare kk)
 
 /-- The selected target is an ordinary king-attacked square from the moving king. -/
-theorem kingAttacksSquare_kingMoveSquare
+theorem isKingAttackSquare_kingMoveSquare
     {game : GameState} (kk : KingVsKingEndgameData game) :
-    Movement.kingAttacksSquare kk.turnKingSquare (kingMoveSquare game kk) = true := by
+    Movement.isKingAttackSquare kk.turnKingSquare (kingMoveSquare game kk) = true := by
   unfold kingMoveSquare
   by_cases hFile : Square.fileDistance kk.turnKingSquare kk.opponentKingSquare > 1
   · simpa only [hFile, ↓reduceIte] using
-      kingAttacksSquare_verticalStep kk.turnKingSquare
+      isKingAttackSquare_verticalStep kk.turnKingSquare
   · simpa only [hFile, ↓reduceIte] using
-      kingAttacksSquare_horizontalStep kk.turnKingSquare
+      isKingAttackSquare_horizontalStep kk.turnKingSquare
 
 /-- The opponent king does not attack the selected target square. -/
 theorem opponentKing_does_not_attack_kingMoveSquare
     {game : GameState} (kk : KingVsKingEndgameData game) :
-    Movement.kingAttacksSquare kk.opponentKingSquare (kingMoveSquare game kk) = false := by
+    Movement.isKingAttackSquare kk.opponentKingSquare (kingMoveSquare game kk) = false := by
   unfold kingMoveSquare
   by_cases hFile : Square.fileDistance kk.turnKingSquare kk.opponentKingSquare > 1
   · have hAttack :=
@@ -595,8 +589,8 @@ theorem validatePseudoLegalPly_kingMove_ok
   rw [kk.turnKing]
   have hTarget : game.board.get (kingMoveSquare game kk) = none :=
     kingMoveSquare_empty kk
-  have hAttack : Movement.kingAttacksSquare kk.turnKingSquare (kingMoveSquare game kk) = true :=
-    kingAttacksSquare_kingMoveSquare kk
+  have hAttack : Movement.isKingAttackSquare kk.turnKingSquare (kingMoveSquare game kk) = true :=
+    isKingAttackSquare_kingMoveSquare kk
   simp only [hTarget, Option.isSome_none, hAttack, ↓reduceIte, reduceCtorEq]
 
 /-- The two named king squares are distinct. -/
@@ -663,7 +657,7 @@ theorem kingMoveBoard_no_opponent_attacker_at
     (match (kingMoveBoard game kk).get square with
       | some piece =>
           piece.color = game.turn.other &&
-            Movement.pieceAttacksSquare (kingMoveBoard game kk) square piece
+            Movement.isPieceAttackSquare (kingMoveBoard game kk) square piece
               (kingMoveSquare game kk)
       | none => false) = false := by
   by_cases hSource : square = kk.turnKingSquare
@@ -691,7 +685,7 @@ theorem kingMoveBoard_target_not_attacked
     rw [kingMoveBoard_get_opponent kk]
     have hAttack := opponentKing_does_not_attack_kingMoveSquare kk
     intro hTrue
-    cases game.turn <;> simp [Movement.pieceAttacksSquare_king, hAttack] at hTrue
+    cases game.turn <;> simp [Movement.isPieceAttackSquare_king, hAttack] at hTrue
   · by_cases hTarget : square = kingMoveSquare game kk
     · subst hTarget
       rw [kingMoveBoard_get_target kk]

@@ -55,7 +55,7 @@ theorem rookHomeSquare_ne_rookCastleSquare (color : Color) (side : CastleSide) :
 
 /-- The king's classical castling destination lies between the king and rook homes. -/
 theorem kingCastleSquare_between_homeSquares (color : Color) (side : CastleSide) :
-    ChessBoard.betweenOnLine (Movement.kingHomeSquare color)
+    Square.betweenOnLine (Movement.kingHomeSquare color)
       (Movement.rookHomeSquare color side)
       (Movement.kingCastleSquare color side) = true := by
   cases color <;> cases side <;> decide
@@ -500,7 +500,7 @@ theorem ordinary_pawn_of_validateLegalPly_ok
     (hPawn : legal.pseudoLegal.piece.kind = .pawn) :
     Movement.pawnDoubleMarch game.board legal.pseudoLegal.piece.color ply.src ply.dst = true ∨
       Movement.pawnSingleMarch game.board legal.pseudoLegal.piece.color ply.src ply.dst = true ∨
-      Movement.pawnAttacksSquare legal.pseudoLegal.piece.color ply.src ply.dst = true :=
+      Movement.isPawnAttackSquare legal.pseudoLegal.piece.color ply.src ply.dst = true :=
   PseudoLegalPly.ordinary_pawn_of_validatePseudoLegalPly_ok
     (pseudoLegal_ok_of_validateLegalPly_ok hValidate) hOrdinary hPawn
 
@@ -510,7 +510,7 @@ theorem ordinary_knight_of_validateLegalPly_ok
     (hValidate : validateLegalPly game ply = Except.ok legal)
     (hOrdinary : legal.pseudoLegal.effect = .ordinary)
     (hKnight : legal.pseudoLegal.piece.kind = .knight) :
-    Movement.knightAttacksSquare ply.src ply.dst = true :=
+    Movement.isKnightAttackSquare ply.src ply.dst = true :=
   PseudoLegalPly.ordinary_knight_of_validatePseudoLegalPly_ok
     (pseudoLegal_ok_of_validateLegalPly_ok hValidate) hOrdinary hKnight
 
@@ -520,7 +520,7 @@ theorem ordinary_bishop_of_validateLegalPly_ok
     (hValidate : validateLegalPly game ply = Except.ok legal)
     (hOrdinary : legal.pseudoLegal.effect = .ordinary)
     (hBishop : legal.pseudoLegal.piece.kind = .bishop) :
-    Movement.bishopAttacksSquare game.board ply.src ply.dst = true :=
+    Movement.isBishopAttackSquare game.board ply.src ply.dst = true :=
   PseudoLegalPly.ordinary_bishop_of_validatePseudoLegalPly_ok
     (pseudoLegal_ok_of_validateLegalPly_ok hValidate) hOrdinary hBishop
 
@@ -530,7 +530,7 @@ theorem ordinary_rook_of_validateLegalPly_ok
     (hValidate : validateLegalPly game ply = Except.ok legal)
     (hOrdinary : legal.pseudoLegal.effect = .ordinary)
     (hRook : legal.pseudoLegal.piece.kind = .rook) :
-    Movement.rookAttacksSquare game.board ply.src ply.dst = true :=
+    Movement.isRookAttackSquare game.board ply.src ply.dst = true :=
   PseudoLegalPly.ordinary_rook_of_validatePseudoLegalPly_ok
     (pseudoLegal_ok_of_validateLegalPly_ok hValidate) hOrdinary hRook
 
@@ -540,7 +540,7 @@ theorem ordinary_queen_of_validateLegalPly_ok
     (hValidate : validateLegalPly game ply = Except.ok legal)
     (hOrdinary : legal.pseudoLegal.effect = .ordinary)
     (hQueen : legal.pseudoLegal.piece.kind = .queen) :
-    Movement.queenAttacksSquare game.board ply.src ply.dst = true :=
+    Movement.isQueenAttackSquare game.board ply.src ply.dst = true :=
   PseudoLegalPly.ordinary_queen_of_validatePseudoLegalPly_ok
     (pseudoLegal_ok_of_validateLegalPly_ok hValidate) hOrdinary hQueen
 
@@ -550,7 +550,7 @@ theorem ordinary_king_of_validateLegalPly_ok
     (hValidate : validateLegalPly game ply = Except.ok legal)
     (hOrdinary : legal.pseudoLegal.effect = .ordinary)
     (hKing : legal.pseudoLegal.piece.kind = .king) :
-    Movement.kingAttacksSquare ply.src ply.dst = true :=
+    Movement.isKingAttackSquare ply.src ply.dst = true :=
   PseudoLegalPly.ordinary_king_of_validatePseudoLegalPly_ok
     (pseudoLegal_ok_of_validateLegalPly_ok hValidate) hOrdinary hKing
 
@@ -563,7 +563,7 @@ theorem promotion_data_of_validateLegalPly_ok
       ply.src.rankNat = Movement.pawnPenultimateRank legal.pseudoLegal.piece.color ∧
       ply.dst.rankNat = Movement.pawnFinalRank legal.pseudoLegal.piece.color ∧
       (Movement.pawnSingleMarch game.board legal.pseudoLegal.piece.color ply.src ply.dst = true ∨
-        Movement.pawnAttacksSquare legal.pseudoLegal.piece.color ply.src ply.dst = true) ∧
+        Movement.isPawnAttackSquare legal.pseudoLegal.piece.color ply.src ply.dst = true) ∧
       kind.isPromotionTarget = true :=
   PseudoLegalPly.promotion_data_of_validatePseudoLegalPly_ok
     (pseudoLegal_ok_of_validateLegalPly_ok hValidate) hPromotion
@@ -575,7 +575,7 @@ theorem enPassant_data_of_validateLegalPly_ok
     (hEnPassant : legal.pseudoLegal.effect = .enPassant capturedPawn) :
     legal.pseudoLegal.piece.kind = .pawn ∧
       ply.src.rankNat = Movement.pawnEnPassantRank legal.pseudoLegal.piece.color ∧
-      Movement.pawnAttacksSquare legal.pseudoLegal.piece.color ply.src ply.dst = true ∧
+      Movement.isPawnAttackSquare legal.pseudoLegal.piece.color ply.src ply.dst = true ∧
       game.board.get ply.dst = none ∧
       game.board.get capturedPawn =
         some ({ color := legal.pseudoLegal.piece.color.other, kind := .pawn } : Piece) :=
@@ -1324,7 +1324,7 @@ theorem promotion_data_of_applyLegalPly_ok
       ply.src.rankNat = Movement.pawnPenultimateRank (pieceOfApplyLegalPlyOk h).color ∧
       ply.dst.rankNat = Movement.pawnFinalRank (pieceOfApplyLegalPlyOk h).color ∧
       (Movement.pawnSingleMarch game.board (pieceOfApplyLegalPlyOk h).color ply.src ply.dst = true ∨
-        Movement.pawnAttacksSquare (pieceOfApplyLegalPlyOk h).color ply.src ply.dst = true) ∧
+        Movement.isPawnAttackSquare (pieceOfApplyLegalPlyOk h).color ply.src ply.dst = true) ∧
       kind.isPromotionTarget = true :=
   promotion_data_of_validateLegalPly_ok
     (validateLegalPly_eq_ok_ofApplyLegalPlyOk h) hPromotion
@@ -1371,7 +1371,7 @@ theorem enPassant_data_of_applyLegalPly_ok
     (hEnPassant : plyEffectOfApplyLegalPlyOk h = .enPassant capturedPawn) :
     (pieceOfApplyLegalPlyOk h).kind = .pawn ∧
       ply.src.rankNat = Movement.pawnEnPassantRank (pieceOfApplyLegalPlyOk h).color ∧
-      Movement.pawnAttacksSquare (pieceOfApplyLegalPlyOk h).color ply.src ply.dst = true ∧
+      Movement.isPawnAttackSquare (pieceOfApplyLegalPlyOk h).color ply.src ply.dst = true ∧
       game.board.get ply.dst = none ∧
       game.board.get capturedPawn =
         some ({ color := (pieceOfApplyLegalPlyOk h).color.other, kind := .pawn } : Piece) :=
@@ -1405,7 +1405,7 @@ theorem ordinary_pawn_of_applyLegalPly_ok
     (hPawn : (pieceOfApplyLegalPlyOk h).kind = .pawn) :
     Movement.pawnDoubleMarch game.board (pieceOfApplyLegalPlyOk h).color ply.src ply.dst = true ∨
       Movement.pawnSingleMarch game.board (pieceOfApplyLegalPlyOk h).color ply.src ply.dst = true ∨
-      Movement.pawnAttacksSquare (pieceOfApplyLegalPlyOk h).color ply.src ply.dst = true :=
+      Movement.isPawnAttackSquare (pieceOfApplyLegalPlyOk h).color ply.src ply.dst = true :=
   ordinary_pawn_of_validateLegalPly_ok
     (validateLegalPly_eq_ok_ofApplyLegalPlyOk h) hOrdinary hPawn
 
@@ -1415,7 +1415,7 @@ theorem ordinary_knight_of_applyLegalPly_ok
     (h : applyLegalPly game ply = Except.ok next)
     (hOrdinary : plyEffectOfApplyLegalPlyOk h = .ordinary)
     (hKnight : (pieceOfApplyLegalPlyOk h).kind = .knight) :
-    Movement.knightAttacksSquare ply.src ply.dst = true :=
+    Movement.isKnightAttackSquare ply.src ply.dst = true :=
   ordinary_knight_of_validateLegalPly_ok
     (validateLegalPly_eq_ok_ofApplyLegalPlyOk h) hOrdinary hKnight
 
@@ -1425,7 +1425,7 @@ theorem ordinary_bishop_of_applyLegalPly_ok
     (h : applyLegalPly game ply = Except.ok next)
     (hOrdinary : plyEffectOfApplyLegalPlyOk h = .ordinary)
     (hBishop : (pieceOfApplyLegalPlyOk h).kind = .bishop) :
-    Movement.bishopAttacksSquare game.board ply.src ply.dst = true :=
+    Movement.isBishopAttackSquare game.board ply.src ply.dst = true :=
   ordinary_bishop_of_validateLegalPly_ok
     (validateLegalPly_eq_ok_ofApplyLegalPlyOk h) hOrdinary hBishop
 
@@ -1435,7 +1435,7 @@ theorem ordinary_rook_of_applyLegalPly_ok
     (h : applyLegalPly game ply = Except.ok next)
     (hOrdinary : plyEffectOfApplyLegalPlyOk h = .ordinary)
     (hRook : (pieceOfApplyLegalPlyOk h).kind = .rook) :
-    Movement.rookAttacksSquare game.board ply.src ply.dst = true :=
+    Movement.isRookAttackSquare game.board ply.src ply.dst = true :=
   ordinary_rook_of_validateLegalPly_ok
     (validateLegalPly_eq_ok_ofApplyLegalPlyOk h) hOrdinary hRook
 
@@ -1445,7 +1445,7 @@ theorem ordinary_queen_of_applyLegalPly_ok
     (h : applyLegalPly game ply = Except.ok next)
     (hOrdinary : plyEffectOfApplyLegalPlyOk h = .ordinary)
     (hQueen : (pieceOfApplyLegalPlyOk h).kind = .queen) :
-    Movement.queenAttacksSquare game.board ply.src ply.dst = true :=
+    Movement.isQueenAttackSquare game.board ply.src ply.dst = true :=
   ordinary_queen_of_validateLegalPly_ok
     (validateLegalPly_eq_ok_ofApplyLegalPlyOk h) hOrdinary hQueen
 
@@ -1455,7 +1455,7 @@ theorem ordinary_king_of_applyLegalPly_ok
     (h : applyLegalPly game ply = Except.ok next)
     (hOrdinary : plyEffectOfApplyLegalPlyOk h = .ordinary)
     (hKing : (pieceOfApplyLegalPlyOk h).kind = .king) :
-    Movement.kingAttacksSquare ply.src ply.dst = true :=
+    Movement.isKingAttackSquare ply.src ply.dst = true :=
   ordinary_king_of_validateLegalPly_ok
     (validateLegalPly_eq_ok_ofApplyLegalPlyOk h) hOrdinary hKing
 

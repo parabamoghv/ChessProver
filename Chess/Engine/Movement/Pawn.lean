@@ -22,14 +22,19 @@ def pawnEnPassantRank : Color → Nat
   | .white => 4
   | .black => 3
 
-def pawnAttacksSquare (color : Color) (src dst : Square) : Bool :=
+def isPawnAttackSquare (color : Color) (src dst : Square) : Bool :=
   Square.absInt (Square.fileDelta src dst) = 1 &&
     Square.rankDelta src dst = pawnForwardDelta color
 
 /-- The on-board squares attacked by a pawn, independent of occupancy. -/
-def pawnAttackSquares (color : Color) (src : Square) : List Square :=
+def pawnAttackSquares (board : ChessBoard) (color : Color) (src : Square) : List Square :=
   [-1, 1].filterMap fun fileStep =>
-    src.offset? fileStep (pawnForwardDelta color)
+    match src.offset? fileStep (pawnForwardDelta color) with
+    | none => none
+    | some dst =>
+        match board.get dst with
+        | some piece => if piece.color = color then none else some dst
+        | none => some dst
 
 def pawnSingleMarch (board : ChessBoard) (color : Color) (src dst : Square) : Bool :=
   Square.fileDelta src dst = 0 &&

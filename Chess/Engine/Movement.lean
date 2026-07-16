@@ -13,19 +13,29 @@ geometry lives in `Chess.Engine.Movement.*`; the theorem API is in
 
 namespace Chess.Movement
 
-def pieceAttacksSquare (board : ChessBoard) (src : Square) (piece : Piece) (dst : Square) : Bool :=
+def isPieceAttackSquare (board : ChessBoard) (src : Square) (piece : Piece) (dst : Square) : Bool :=
   match piece.kind with
-  | .pawn => pawnAttacksSquare piece.color src dst
-  | .knight => knightAttacksSquare src dst
-  | .bishop => bishopAttacksSquare board src dst
-  | .rook => rookAttacksSquare board src dst
-  | .queen => queenAttacksSquare board src dst
-  | .king => kingAttacksSquare src dst
+  | .pawn => isPawnAttackSquare piece.color src dst
+  | .knight => isKnightAttackSquare src dst
+  | .bishop => isBishopAttackSquare board src dst
+  | .rook => isRookAttackSquare board src dst
+  | .queen => isQueenAttackSquare board src dst
+  | .king => isKingAttackSquare src dst
+
+/-- Color-aware attack destinations for a concrete piece, excluding friendly endpoints. -/
+def pieceAttackSquares (board : ChessBoard) (src : Square) (piece : Piece) : List Square :=
+  match piece.kind with
+  | .pawn => pawnAttackSquares board piece.color src
+  | .knight => knightAttackSquares board piece.color src
+  | .bishop => bishopAttackSquares board piece.color src
+  | .rook => rookAttackSquares board piece.color src
+  | .queen => queenAttackSquares board piece.color src
+  | .king => kingAttackSquares board piece.color src
 
 def isSquareAttackedBy (board : ChessBoard) (color : Color) (dst : Square) : Bool :=
   allSquares.any fun src =>
     match board.get src with
-    | some piece => piece.color = color && pieceAttacksSquare board src piece dst
+    | some piece => piece.color = color && isPieceAttackSquare board src piece dst
     | none => false
 
 def isSquareAttacked (board : ChessBoard) (dst : Square) : Bool :=

@@ -1,6 +1,6 @@
 import Chess.Engine.ChessBoard
 import Chess.Theory.Engine.Piece
-import Chess.Theory.Engine.Geometry
+import Chess.Theory.Engine.API_Geometry
 
 namespace Chess
 namespace ChessBoard
@@ -224,40 +224,15 @@ theorem isEmpty_eq_true_iff {board : ChessBoard} {square : Square} :
 
 section Paths
 
-/-- Being strictly between two endpoints is symmetric in the endpoints. -/
-theorem betweenOnLine_comm (src dst middle : Square) :
-    betweenOnLine src dst middle = betweenOnLine dst src middle := by
-  by_cases hSrc : middle = src
-  · subst hSrc
-    simp [betweenOnLine]
-  · by_cases hDst : middle = dst
-    · subst hDst
-      simp [betweenOnLine]
-    · simp [betweenOnLine, hSrc, hDst, Square.sameDiagonal_comm,
-        Square.sameFile_comm, Square.sameRank_comm, Square.fileDistance_comm,
-        Square.rankDistance_comm, Bool.and_comm, Bool.and_assoc, Bool.and_left_comm]
-
-/-- The source endpoint is not strictly between source and target. -/
-@[simp] theorem betweenOnLine_src_eq_false (src dst : Square) :
-    betweenOnLine src dst src = false := by
-  simp only [betweenOnLine, ne_eq, not_true_eq_false, decide_false, Bool.false_and,
-    Bool.false_or]
-
-/-- The target endpoint is not strictly between source and target. -/
-@[simp] theorem betweenOnLine_dst_eq_false (src dst : Square) :
-    betweenOnLine src dst dst = false := by
-  simp only [betweenOnLine, ne_eq, not_true_eq_false, decide_false, Bool.false_and,
-    Bool.and_false, Bool.false_or]
-
 /-- The path-clear predicate unfolds to a finite check over all board squares. -/
 theorem pathClear_eq_all (board : ChessBoard) (src dst : Square) :
     board.pathClear src dst =
-      allSquares.all (fun square => !betweenOnLine src dst square || board.isEmpty square) := rfl
+      allSquares.all (fun square => !Square.betweenOnLine src dst square || board.isEmpty square) := rfl
 
 /-- Path clarity is symmetric in the endpoints. -/
 theorem pathClear_comm (board : ChessBoard) (src dst : Square) :
     board.pathClear src dst = board.pathClear dst src := by
-  simp [pathClear, betweenOnLine_comm src dst]
+  simp [pathClear, Square.betweenOnLine_comm src dst]
 
 end Paths
 

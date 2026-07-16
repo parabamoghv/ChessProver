@@ -240,6 +240,35 @@ theorem allSquares_complete (square : Square) :
   simp [allSquares]
   exact ⟨rank, BoardIndex.all_complete rank, file, BoardIndex.all_complete file, rfl, rfl⟩
 
+namespace Square
+
+/-- Being strictly between two endpoints is symmetric in the endpoints. -/
+theorem betweenOnLine_comm (src dst middle : Square) :
+    betweenOnLine src dst middle = betweenOnLine dst src middle := by
+  by_cases hSrc : middle = src
+  · subst hSrc
+    simp [betweenOnLine]
+  · by_cases hDst : middle = dst
+    · subst hDst
+      simp [betweenOnLine]
+    · simp [betweenOnLine, hSrc, hDst, Square.sameDiagonal_comm,
+        Square.sameFile_comm, Square.sameRank_comm, Square.fileDistance_comm,
+        Square.rankDistance_comm, Bool.and_comm, Bool.and_assoc, Bool.and_left_comm]
+
+/-- The source endpoint is not strictly between source and target. -/
+@[simp] theorem betweenOnLine_src_eq_false (src dst : Square) :
+    betweenOnLine src dst src = false := by
+  simp only [betweenOnLine, ne_eq, not_true_eq_false, decide_false, Bool.false_and,
+    Bool.false_or]
+
+/-- The target endpoint is not strictly between source and target. -/
+@[simp] theorem betweenOnLine_dst_eq_false (src dst : Square) :
+    betweenOnLine src dst dst = false := by
+  simp only [betweenOnLine, ne_eq, not_true_eq_false, decide_false, Bool.false_and,
+    Bool.and_false, Bool.false_or]
+
+end Square
+
 end Chess
 
 

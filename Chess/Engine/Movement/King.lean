@@ -17,13 +17,18 @@ def castleSide? (ply : Ply) : Option CastleSide :=
   else
     none
 
-def kingAttacksSquare (src dst : Square) : Bool :=
+def isKingAttackSquare (src dst : Square) : Bool :=
   Square.adjacent src dst && src ≠ dst
 
 /-- The on-board squares attacked by a king through ordinary king movement. -/
-def kingAttackSquares (src : Square) : List Square :=
+def kingAttackSquares (board : ChessBoard) (color : Color) (src : Square) : List Square :=
   [(-1, -1), (0, -1), (1, -1), (-1, 0),
     (1, 0), (-1, 1), (0, 1), (1, 1)].filterMap fun step =>
-      src.offset? step.1 step.2
+      match src.offset? step.1 step.2 with
+      | none => none
+      | some dst =>
+          match board.get dst with
+          | some piece => if piece.color = color then none else some dst
+          | none => some dst
 
 end Chess.Movement

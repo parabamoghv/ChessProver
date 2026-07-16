@@ -12,13 +12,13 @@ def rookCastleSquare (color : Color) (side : CastleSide) : Square :=
   | .kingside => homeRankSquare color 5
   | .queenside => homeRankSquare color 3
 
-def rookAttacksSquare (board : ChessBoard) (src dst : Square) : Bool :=
+def isRookAttackSquare (board : ChessBoard) (src dst : Square) : Bool :=
   (Square.sameFile src dst || Square.sameRank src dst) &&
     src ≠ dst && board.pathClear src dst
 
-/-- Orthogonal attack rays, each stopping after its first occupied square. -/
-def rookAttackSquares (board : ChessBoard) (src : Square) : List Square :=
+/-- Orthogonal attack rays, each stopping after its first occupied square. Include the occupied square if opponent color. -/
+def rookAttackSquares (board : ChessBoard) (color : Color) (src : Square) : List Square :=
   [(1, 0), (-1, 0), (0, 1), (0, -1)].flatMap fun step =>
-    rayAttackSquares board src step.1 step.2
+    rayAttackSquares board color src step.1 step.2
 
 end Chess.Movement

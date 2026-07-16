@@ -110,13 +110,35 @@ def offset? (square : Square) (df dr : Int) : Option Square :=
   else
     none
 
-
-end Square
-
 /-- The canonical list of all sixty-four board squares, rank-major. -/
 def allSquares : List Square :=
   BoardIndex.all.flatMap fun rank =>
     BoardIndex.all.map fun file => { file, rank }
 
+/-- Whether `middle` lies strictly between `src` and `dst` on a straight or diagonal line. -/
+def betweenOnLine (src dst middle : Square) : Bool :=
+  middle ≠ src &&
+    middle ≠ dst &&
+    Square.sameDiagonal src dst &&
+      Square.sameDiagonal src middle &&
+      Square.sameDiagonal middle dst &&
+      Square.fileDistance src middle < Square.fileDistance src dst &&
+      Square.fileDistance middle dst < Square.fileDistance src dst ||
+  middle ≠ src &&
+    middle ≠ dst &&
+    Square.sameFile src dst &&
+      Square.sameFile src middle &&
+      Square.sameFile middle dst &&
+      Square.rankDistance src middle < Square.rankDistance src dst &&
+      Square.rankDistance middle dst < Square.rankDistance src dst ||
+  middle ≠ src &&
+    middle ≠ dst &&
+    Square.sameRank src dst &&
+      Square.sameRank src middle &&
+      Square.sameRank middle dst &&
+      Square.fileDistance src middle < Square.fileDistance src dst &&
+      Square.fileDistance middle dst < Square.fileDistance src dst
+
+end Square
 
 end Chess

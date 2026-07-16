@@ -103,9 +103,9 @@ def validatePawnPly
     validatePromotionRequest color ply
   else if Movement.pawnDoubleMarch board color ply.src ply.dst then
     validatePromotionRequest color ply
-  else if Movement.pawnAttacksSquare color ply.src ply.dst && targetOpponent then
+  else if Movement.isPawnAttackSquare color ply.src ply.dst && targetOpponent then
     validatePromotionRequest color ply
-  else if Movement.pawnAttacksSquare color ply.src ply.dst &&
+  else if Movement.isPawnAttackSquare color ply.src ply.dst &&
       targetEmpty &&
       decide (ply.src.rankNat = Movement.pawnEnPassantRank color) then
     let capturedPawn : Square := { file := ply.dst.file, rank := ply.src.rank }
@@ -127,7 +127,7 @@ def validateKnightPly (ply : Ply) :
     Except PseudoLegalPlyError PlyEffect :=
   if ply.promotion.isSome then
     Except.error .unexpectedPromotion
-  else if Movement.knightAttacksSquare ply.src ply.dst then
+  else if Movement.isKnightAttackSquare ply.src ply.dst then
     Except.ok .ordinary
   else
     Except.error .invalidKnightPly
@@ -137,7 +137,7 @@ def validateBishopPly (board : ChessBoard) (ply : Ply) :
     Except PseudoLegalPlyError PlyEffect :=
   if ply.promotion.isSome then
     Except.error .unexpectedPromotion
-  else if Movement.bishopAttacksSquare board ply.src ply.dst then
+  else if Movement.isBishopAttackSquare board ply.src ply.dst then
     Except.ok .ordinary
   else
     Except.error .invalidBishopPly
@@ -147,7 +147,7 @@ def validateRookPly (board : ChessBoard) (ply : Ply) :
     Except PseudoLegalPlyError PlyEffect :=
   if ply.promotion.isSome then
     Except.error .unexpectedPromotion
-  else if Movement.rookAttacksSquare board ply.src ply.dst then
+  else if Movement.isRookAttackSquare board ply.src ply.dst then
     Except.ok .ordinary
   else
     Except.error .invalidRookPly
@@ -157,7 +157,7 @@ def validateQueenPly (board : ChessBoard) (ply : Ply) :
     Except PseudoLegalPlyError PlyEffect :=
   if ply.promotion.isSome then
     Except.error .unexpectedPromotion
-  else if Movement.queenAttacksSquare board ply.src ply.dst then
+  else if Movement.isQueenAttackSquare board ply.src ply.dst then
     Except.ok .ordinary
   else
     Except.error .invalidQueenPly
@@ -185,7 +185,7 @@ def validateKingPly
     Except PseudoLegalPlyError PlyEffect :=
   if ply.promotion.isSome then
     Except.error .unexpectedPromotion
-  else if Movement.kingAttacksSquare ply.src ply.dst then
+  else if Movement.isKingAttackSquare ply.src ply.dst then
     Except.ok .ordinary
   else if Square.rankDistance ply.src ply.dst = 0 &&
       Square.fileDistance ply.src ply.dst = 2 then

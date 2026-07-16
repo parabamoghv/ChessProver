@@ -317,7 +317,7 @@ theorem OneStep.ordinary_pawn
     (hPawn : step.pieceKind = .pawn) :
     Movement.pawnDoubleMarch game.board step.color step.src step.dst = true ∨
       Movement.pawnSingleMarch game.board step.color step.src step.dst = true ∨
-      Movement.pawnAttacksSquare step.color step.src step.dst = true := by
+      Movement.isPawnAttackSquare step.color step.src step.dst = true := by
   rw [← step.piece_color]
   exact LegalPly.ordinary_pawn_of_applyLegalPly_ok
     step.certificate hOrdinary hPawn
@@ -328,7 +328,7 @@ theorem OneStep.ordinary_knight
     (step : OneStep game next)
     (hOrdinary : step.plyEffect = .ordinary)
     (hKnight : step.pieceKind = .knight) :
-    Movement.knightAttacksSquare step.src step.dst = true :=
+    Movement.isKnightAttackSquare step.src step.dst = true :=
   LegalPly.ordinary_knight_of_applyLegalPly_ok
     step.certificate hOrdinary hKnight
 
@@ -338,7 +338,7 @@ theorem OneStep.ordinary_bishop
     (step : OneStep game next)
     (hOrdinary : step.plyEffect = .ordinary)
     (hBishop : step.pieceKind = .bishop) :
-    Movement.bishopAttacksSquare game.board step.src step.dst = true :=
+    Movement.isBishopAttackSquare game.board step.src step.dst = true :=
   LegalPly.ordinary_bishop_of_applyLegalPly_ok
     step.certificate hOrdinary hBishop
 
@@ -353,7 +353,7 @@ theorem OneStep.ordinary_bishop_pathClear
   have hData :
       (Square.sameDiagonal step.src step.dst = true ∧ step.src ≠ step.dst) ∧
         game.board.pathClear step.src step.dst = true := by
-    simpa only [Movement.bishopAttacksSquare, Bool.and_eq_true,
+    simpa only [Movement.isBishopAttackSquare, Bool.and_eq_true,
       decide_eq_true_eq] using hAttack
   exact hData.2
 
@@ -363,7 +363,7 @@ theorem OneStep.ordinary_rook
     (step : OneStep game next)
     (hOrdinary : step.plyEffect = .ordinary)
     (hRook : step.pieceKind = .rook) :
-    Movement.rookAttacksSquare game.board step.src step.dst = true :=
+    Movement.isRookAttackSquare game.board step.src step.dst = true :=
   LegalPly.ordinary_rook_of_applyLegalPly_ok
     step.certificate hOrdinary hRook
 
@@ -379,7 +379,7 @@ theorem OneStep.ordinary_rook_pathClear
       ((Square.sameFile step.src step.dst = true ∨
           Square.sameRank step.src step.dst = true) ∧ step.src ≠ step.dst) ∧
         game.board.pathClear step.src step.dst = true := by
-    simpa only [Movement.rookAttacksSquare, Bool.and_eq_true, Bool.or_eq_true,
+    simpa only [Movement.isRookAttackSquare, Bool.and_eq_true, Bool.or_eq_true,
       decide_eq_true_eq] using hAttack
   exact hData.2
 
@@ -389,7 +389,7 @@ theorem OneStep.ordinary_queen
     (step : OneStep game next)
     (hOrdinary : step.plyEffect = .ordinary)
     (hQueen : step.pieceKind = .queen) :
-    Movement.queenAttacksSquare game.board step.src step.dst = true :=
+    Movement.isQueenAttackSquare game.board step.src step.dst = true :=
   LegalPly.ordinary_queen_of_applyLegalPly_ok
     step.certificate hOrdinary hQueen
 
@@ -399,7 +399,7 @@ theorem OneStep.ordinary_king
     (step : OneStep game next)
     (hOrdinary : step.plyEffect = .ordinary)
     (hKing : step.pieceKind = .king) :
-    Movement.kingAttacksSquare step.src step.dst = true :=
+    Movement.isKingAttackSquare step.src step.dst = true :=
   LegalPly.ordinary_king_of_applyLegalPly_ok
     step.certificate hOrdinary hKing
 
@@ -410,7 +410,7 @@ theorem OneStep.ordinary_king_pathClear
     (hOrdinary : step.plyEffect = .ordinary)
     (hKing : step.pieceKind = .king) :
     game.board.pathClear step.src step.dst = true :=
-  PseudoLegalPly.pathClear_of_kingAttacksSquare game.board
+  PseudoLegalPly.pathClear_of_isKingAttackSquare game.board
     (step.ordinary_king hOrdinary hKing)
 
 /-- An ordinary step leaves every square outside its source and destination unchanged. -/
@@ -474,7 +474,7 @@ theorem OneStep.promotion_movement
     {game next : GameState} (step : OneStep game next) {kind : PieceKind}
     (hPromotion : step.plyEffect = .promotion kind) :
     Movement.pawnSingleMarch game.board step.color step.src step.dst = true ∨
-      Movement.pawnAttacksSquare step.color step.src step.dst = true := by
+      Movement.isPawnAttackSquare step.color step.src step.dst = true := by
   have hData :=
     LegalPly.promotion_data_of_applyLegalPly_ok step.certificate hPromotion
   rw [← step.piece_color]
@@ -517,7 +517,7 @@ theorem OneStep.promotion_data
       step.src.rankNat = Movement.pawnPenultimateRank step.color ∧
       step.dst.rankNat = Movement.pawnFinalRank step.color ∧
       (Movement.pawnSingleMarch game.board step.color step.src step.dst = true ∨
-        Movement.pawnAttacksSquare step.color step.src step.dst = true) ∧
+        Movement.isPawnAttackSquare step.color step.src step.dst = true) ∧
       kind.isPromotionTarget = true ∧
       next.board.get step.dst = some { color := step.color, kind := kind } :=
   ⟨step.promotion_piece hPromotion,
@@ -568,7 +568,7 @@ theorem OneStep.enPassant_src_rank
 theorem OneStep.enPassant_movement
     {game next : GameState} (step : OneStep game next) {capturedPawn : Square}
     (hEnPassant : step.plyEffect = .enPassant capturedPawn) :
-    Movement.pawnAttacksSquare step.color step.src step.dst = true := by
+    Movement.isPawnAttackSquare step.color step.src step.dst = true := by
   have hData :=
     LegalPly.enPassant_data_of_applyLegalPly_ok step.certificate hEnPassant
   rw [← step.piece_color]
@@ -624,7 +624,7 @@ theorem OneStep.enPassant_data
     (hEnPassant : step.plyEffect = .enPassant capturedPawn) :
     step.piece = { color := step.color, kind := .pawn } ∧
       step.src.rankNat = Movement.pawnEnPassantRank step.color ∧
-      Movement.pawnAttacksSquare step.color step.src step.dst = true ∧
+      Movement.isPawnAttackSquare step.color step.src step.dst = true ∧
       game.board.get step.dst = none ∧
       game.board.get capturedPawn =
         some { color := step.color.other, kind := .pawn } ∧
@@ -935,16 +935,16 @@ theorem OneStep.next_kingSquares_not_adjacent
     have hColor := congrArg Piece.color hPiece
     cases hNextTurn : next.turn <;> simp [hNextTurn] at hColor
   have hKingAttack :
-      Movement.kingAttacksSquare turnKingSquare opponentKingSquare = true := by
+      Movement.isKingAttackSquare turnKingSquare opponentKingSquare = true := by
     change Square.adjacent turnKingSquare opponentKingSquare = true at hAdjacent
-    simp [Movement.kingAttacksSquare, hAdjacent, hSquaresNe]
+    simp [Movement.isKingAttackSquare, hAdjacent, hSquaresNe]
   have hAttacked :
       Movement.isSquareAttackedBy next.board next.turn opponentKingSquare = true := by
     unfold Movement.isSquareAttackedBy
     apply List.any_eq_true.mpr
     refine ⟨turnKingSquare, allSquares_complete turnKingSquare, ?_⟩
     rw [hTurnKing]
-    simp [Movement.pieceAttacksSquare_king, hKingAttack]
+    simp [Movement.isPieceAttackSquare_king, hKingAttack]
   have hUniqueOpponent :
       ∀ {square : Square},
         next.board.get square =

@@ -5,11 +5,11 @@ namespace Chess.Movement
 
 def queenHomeSquare (color : Color) : Square := homeRankSquare color 3
 
-def queenAttacksSquare (board : ChessBoard) (src dst : Square) : Bool :=
-  bishopAttacksSquare board src dst || rookAttacksSquare board src dst
+def isQueenAttackSquare (board : ChessBoard) (src dst : Square) : Bool :=
+  isBishopAttackSquare board src dst || isRookAttackSquare board src dst
 
 /-- The diagonal and orthogonal squares attacked by a queen. -/
-def queenAttackSquares (board : ChessBoard) (src : Square) : List Square :=
-  bishopAttackSquares board src ++ rookAttackSquares board src
+def queenAttackSquares (board : ChessBoard) (color : Color) (src : Square) : List Square :=
+  bishopAttackSquares board color src ++ rookAttackSquares board color src
 
 end Chess.Movement

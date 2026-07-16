@@ -11,7 +11,7 @@ namespace ChessBoard
 theorem get_eq_none_of_pathClear_of_betweenOnLine
     {board : ChessBoard} {src dst middle : Square}
     (hPath : board.pathClear src dst = true)
-    (hBetween : ChessBoard.betweenOnLine src dst middle = true) :
+    (hBetween : Square.betweenOnLine src dst middle = true) :
     board.get middle = none := by
   have hAll := List.all_eq_true.mp hPath middle (allSquares_complete middle)
   simp only [hBetween, Bool.not_true, Bool.false_or] at hAll
@@ -86,22 +86,22 @@ end CertificateData
 section OrdinaryPieceMovement
 
 /-- No square lies strictly between the endpoints of an ordinary king step. -/
-theorem not_betweenOnLine_of_kingAttacksSquare
+theorem not_betweenOnLine_of_isKingAttackSquare
     (src dst middle : Square)
-    (hAttack : Movement.kingAttacksSquare src dst = true) :
-    ChessBoard.betweenOnLine src dst middle = false := by
+    (hAttack : Movement.isKingAttackSquare src dst = true) :
+    Square.betweenOnLine src dst middle = false := by
   have hAttackData : Square.adjacent src dst = true ∧ src ≠ dst := by
-    simpa only [Movement.kingAttacksSquare, Bool.and_eq_true,
+    simpa only [Movement.isKingAttackSquare, Bool.and_eq_true,
       decide_eq_true_eq] using hAttack
   have hDistances :
       Square.fileDistance src dst ≤ 1 ∧ Square.rankDistance src dst ≤ 1 := by
     simpa only [Square.adjacent, Bool.and_eq_true,
       decide_eq_true_eq] using hAttackData.1
-  cases hBetween : ChessBoard.betweenOnLine src dst middle with
+  cases hBetween : Square.betweenOnLine src dst middle with
   | false => rfl
   | true =>
       have hParts := (by
-        simpa only [ChessBoard.betweenOnLine, Bool.and_eq_true, Bool.or_eq_true,
+        simpa only [Square.betweenOnLine, Bool.and_eq_true, Bool.or_eq_true,
           decide_eq_true_eq] using hBetween)
       rcases hParts with (hDiagonal | hFile) | hRank
       · rcases hDiagonal with
@@ -149,13 +149,13 @@ theorem not_betweenOnLine_of_kingAttacksSquare
         exact False.elim (hMiddleSrc hSquare.symm)
 
 /-- Every ordinary one-square king path is clear on every board. -/
-theorem pathClear_of_kingAttacksSquare
+theorem pathClear_of_isKingAttackSquare
     (board : ChessBoard) {src dst : Square}
-    (hAttack : Movement.kingAttacksSquare src dst = true) :
+    (hAttack : Movement.isKingAttackSquare src dst = true) :
     board.pathClear src dst = true := by
   rw [ChessBoard.pathClear_eq_all, List.all_eq_true]
   intro middle _hMiddle
-  rw [not_betweenOnLine_of_kingAttacksSquare src dst middle hAttack]
+  rw [not_betweenOnLine_of_isKingAttackSquare src dst middle hAttack]
   rfl
 
 /--
@@ -170,7 +170,7 @@ theorem ordinary_pawn_of_validatePseudoLegalPly_ok
     (hPawn : pseudo.piece.kind = .pawn) :
     Movement.pawnDoubleMarch board pseudo.piece.color ply.src ply.dst = true ∨
       Movement.pawnSingleMarch board pseudo.piece.color ply.src ply.dst = true ∨
-      Movement.pawnAttacksSquare pseudo.piece.color ply.src ply.dst = true := by
+      Movement.isPawnAttackSquare pseudo.piece.color ply.src ply.dst = true := by
   rcases pseudo with ⟨recordedPly, ⟨color, kind⟩, effect⟩
   simp only at hOrdinary hPawn
   subst effect
@@ -185,18 +185,18 @@ theorem ordinary_pawn_of_validatePseudoLegalPly_ok
     · exact Or.inl hDouble
     · rw [if_neg hDouble] at hPieceEffect
       by_cases hCapture :
-          (Movement.pawnAttacksSquare color ply.src ply.dst &&
+          (Movement.isPawnAttackSquare color ply.src ply.dst &&
             PseudoLegal.hasOpponentPiece board ply.dst color) = true
       · have hCaptureParts :
-            Movement.pawnAttacksSquare color ply.src ply.dst = true ∧
+            Movement.isPawnAttackSquare color ply.src ply.dst = true ∧
               PseudoLegal.hasOpponentPiece board ply.dst color = true := by
           simpa only [Bool.and_eq_true] using hCapture
-        have hAttack : Movement.pawnAttacksSquare color ply.src ply.dst = true :=
+        have hAttack : Movement.isPawnAttackSquare color ply.src ply.dst = true :=
           hCaptureParts.1
         exact Or.inr (Or.inr hAttack)
       · rw [if_neg hCapture] at hPieceEffect
         by_cases hEnPassant :
-            (Movement.pawnAttacksSquare color ply.src ply.dst &&
+            (Movement.isPawnAttackSquare color ply.src ply.dst &&
               board.isEmpty ply.dst &&
               decide (ply.src.rankNat = Movement.pawnEnPassantRank color)) = true
         · rw [if_pos hEnPassant] at hPieceEffect
@@ -216,7 +216,7 @@ theorem ordinary_knight_of_validatePseudoLegalPly_ok
     (hValidate : validatePseudoLegalPly board ply = Except.ok pseudo)
     (hOrdinary : pseudo.effect = .ordinary)
     (hKnight : pseudo.piece.kind = .knight) :
-    Movement.knightAttacksSquare ply.src ply.dst = true := by
+    Movement.isKnightAttackSquare ply.src ply.dst = true := by
   rcases pseudo with ⟨recordedPly, ⟨color, kind⟩, effect⟩
   simp only at hOrdinary hKnight
   subst effect
@@ -232,7 +232,7 @@ theorem ordinary_bishop_of_validatePseudoLegalPly_ok
     (hValidate : validatePseudoLegalPly board ply = Except.ok pseudo)
     (hOrdinary : pseudo.effect = .ordinary)
     (hBishop : pseudo.piece.kind = .bishop) :
-    Movement.bishopAttacksSquare board ply.src ply.dst = true := by
+    Movement.isBishopAttackSquare board ply.src ply.dst = true := by
   rcases pseudo with ⟨recordedPly, ⟨color, kind⟩, effect⟩
   simp only at hOrdinary hBishop
   subst effect
@@ -248,7 +248,7 @@ theorem ordinary_rook_of_validatePseudoLegalPly_ok
     (hValidate : validatePseudoLegalPly board ply = Except.ok pseudo)
     (hOrdinary : pseudo.effect = .ordinary)
     (hRook : pseudo.piece.kind = .rook) :
-    Movement.rookAttacksSquare board ply.src ply.dst = true := by
+    Movement.isRookAttackSquare board ply.src ply.dst = true := by
   rcases pseudo with ⟨recordedPly, ⟨color, kind⟩, effect⟩
   simp only at hOrdinary hRook
   subst effect
@@ -264,7 +264,7 @@ theorem ordinary_queen_of_validatePseudoLegalPly_ok
     (hValidate : validatePseudoLegalPly board ply = Except.ok pseudo)
     (hOrdinary : pseudo.effect = .ordinary)
     (hQueen : pseudo.piece.kind = .queen) :
-    Movement.queenAttacksSquare board ply.src ply.dst = true := by
+    Movement.isQueenAttackSquare board ply.src ply.dst = true := by
   rcases pseudo with ⟨recordedPly, ⟨color, kind⟩, effect⟩
   simp only at hOrdinary hQueen
   subst effect
@@ -280,7 +280,7 @@ theorem ordinary_king_of_validatePseudoLegalPly_ok
     (hValidate : validatePseudoLegalPly board ply = Except.ok pseudo)
     (hOrdinary : pseudo.effect = .ordinary)
     (hKing : pseudo.piece.kind = .king) :
-    Movement.kingAttacksSquare ply.src ply.dst = true := by
+    Movement.isKingAttackSquare ply.src ply.dst = true := by
   rcases pseudo with ⟨recordedPly, ⟨color, kind⟩, effect⟩
   simp only at hOrdinary hKing
   subst effect
@@ -292,7 +292,7 @@ theorem ordinary_king_of_validatePseudoLegalPly_ok
   · rw [if_pos hPromotion] at hPieceEffect
     simp at hPieceEffect
   · rw [if_neg hPromotion] at hPieceEffect
-    by_cases hAttack : Movement.kingAttacksSquare ply.src ply.dst = true
+    by_cases hAttack : Movement.isKingAttackSquare ply.src ply.dst = true
     · exact hAttack
     · rw [if_neg hAttack] at hPieceEffect
       simp only [Bool.and_eq_true, decide_eq_true_eq] at hPieceEffect
@@ -353,7 +353,7 @@ theorem promotion_data_of_validatePseudoLegalPly_ok
       ply.src.rankNat = Movement.pawnPenultimateRank pseudo.piece.color ∧
       ply.dst.rankNat = Movement.pawnFinalRank pseudo.piece.color ∧
       (Movement.pawnSingleMarch board pseudo.piece.color ply.src ply.dst = true ∨
-        Movement.pawnAttacksSquare pseudo.piece.color ply.src ply.dst = true) ∧
+        Movement.isPawnAttackSquare pseudo.piece.color ply.src ply.dst = true) ∧
       kind.isPromotionTarget = true := by
   have hPieceEffect := effect_eq_of_validatePseudoLegalPly_ok hValidate
   rw [hPromotion] at hPieceEffect
@@ -367,7 +367,7 @@ theorem promotion_data_of_validatePseudoLegalPly_ok
       · rw [if_pos hRequest] at hPieceEffect
         simp at hPieceEffect
       · rw [if_neg hRequest] at hPieceEffect
-        by_cases hAttack : Movement.kingAttacksSquare ply.src ply.dst = true
+        by_cases hAttack : Movement.isKingAttackSquare ply.src ply.dst = true
         · rw [if_pos hAttack] at hPieceEffect
           simp at hPieceEffect
         · rw [if_neg hAttack] at hPieceEffect
@@ -390,7 +390,7 @@ theorem promotion_data_of_validatePseudoLegalPly_ok
       · rw [if_pos hRequest] at hPieceEffect
         simp at hPieceEffect
       · rw [if_neg hRequest] at hPieceEffect
-        by_cases hAttack : Movement.queenAttacksSquare board ply.src ply.dst = true
+        by_cases hAttack : Movement.isQueenAttackSquare board ply.src ply.dst = true
         · rw [if_pos hAttack] at hPieceEffect
           simp at hPieceEffect
         · rw [if_neg hAttack] at hPieceEffect
@@ -402,7 +402,7 @@ theorem promotion_data_of_validatePseudoLegalPly_ok
       · rw [if_pos hRequest] at hPieceEffect
         simp at hPieceEffect
       · rw [if_neg hRequest] at hPieceEffect
-        by_cases hAttack : Movement.rookAttacksSquare board ply.src ply.dst = true
+        by_cases hAttack : Movement.isRookAttackSquare board ply.src ply.dst = true
         · rw [if_pos hAttack] at hPieceEffect
           simp at hPieceEffect
         · rw [if_neg hAttack] at hPieceEffect
@@ -414,7 +414,7 @@ theorem promotion_data_of_validatePseudoLegalPly_ok
       · rw [if_pos hRequest] at hPieceEffect
         simp at hPieceEffect
       · rw [if_neg hRequest] at hPieceEffect
-        by_cases hAttack : Movement.bishopAttacksSquare board ply.src ply.dst = true
+        by_cases hAttack : Movement.isBishopAttackSquare board ply.src ply.dst = true
         · rw [if_pos hAttack] at hPieceEffect
           simp at hPieceEffect
         · rw [if_neg hAttack] at hPieceEffect
@@ -426,7 +426,7 @@ theorem promotion_data_of_validatePseudoLegalPly_ok
       · rw [if_pos hRequest] at hPieceEffect
         simp at hPieceEffect
       · rw [if_neg hRequest] at hPieceEffect
-        by_cases hAttack : Movement.knightAttacksSquare ply.src ply.dst = true
+        by_cases hAttack : Movement.isKnightAttackSquare ply.src ply.dst = true
         · rw [if_pos hAttack] at hPieceEffect
           simp at hPieceEffect
         · rw [if_neg hAttack] at hPieceEffect
@@ -436,7 +436,7 @@ theorem promotion_data_of_validatePseudoLegalPly_ok
   have hMovementRequest :
       (Movement.pawnSingleMarch board pseudo.piece.color ply.src ply.dst = true ∨
         Movement.pawnDoubleMarch board pseudo.piece.color ply.src ply.dst = true ∨
-        Movement.pawnAttacksSquare pseudo.piece.color ply.src ply.dst = true) ∧
+        Movement.isPawnAttackSquare pseudo.piece.color ply.src ply.dst = true) ∧
       PseudoLegal.validatePromotionRequest pseudo.piece.color ply =
         Except.ok (.promotion kind) := by
     unfold PseudoLegal.validatePawnPly at hPieceEffect
@@ -451,17 +451,17 @@ theorem promotion_data_of_validatePseudoLegalPly_ok
         exact ⟨Or.inr (Or.inl hDouble), hPieceEffect⟩
       · rw [if_neg hDouble] at hPieceEffect
         by_cases hCapture :
-            (Movement.pawnAttacksSquare pseudo.piece.color ply.src ply.dst &&
+            (Movement.isPawnAttackSquare pseudo.piece.color ply.src ply.dst &&
               PseudoLegal.hasOpponentPiece board ply.dst pseudo.piece.color) = true
         · rw [if_pos hCapture] at hPieceEffect
           have hCaptureParts :
-              Movement.pawnAttacksSquare pseudo.piece.color ply.src ply.dst = true ∧
+              Movement.isPawnAttackSquare pseudo.piece.color ply.src ply.dst = true ∧
                 PseudoLegal.hasOpponentPiece board ply.dst pseudo.piece.color = true := by
             simpa only [Bool.and_eq_true] using hCapture
           exact ⟨Or.inr (Or.inr hCaptureParts.1), hPieceEffect⟩
         · rw [if_neg hCapture] at hPieceEffect
           by_cases hEnPassant :
-              (Movement.pawnAttacksSquare pseudo.piece.color ply.src ply.dst &&
+              (Movement.isPawnAttackSquare pseudo.piece.color ply.src ply.dst &&
                 board.isEmpty ply.dst &&
                 decide (ply.src.rankNat =
                   Movement.pawnEnPassantRank pseudo.piece.color)) = true
@@ -495,7 +495,7 @@ theorem promotion_data_of_validatePseudoLegalPly_ok
       omega
   have hMovement :
       Movement.pawnSingleMarch board pseudo.piece.color ply.src ply.dst = true ∨
-        Movement.pawnAttacksSquare pseudo.piece.color ply.src ply.dst = true := by
+        Movement.isPawnAttackSquare pseudo.piece.color ply.src ply.dst = true := by
     rcases hMovementRequest.1 with hSingle | hDouble | hAttack
     · exact Or.inl hSingle
     · exact False.elim (hNotDouble hDouble)
@@ -510,7 +510,7 @@ theorem promotion_data_of_validatePseudoLegalPly_ok
           Square.rankNat, BoardIndex.toNat, hColor] at hSingle hFinal ⊢ <;>
         omega
     · cases hColor : pseudo.piece.color <;>
-        simp [Movement.pawnAttacksSquare, Movement.pawnForwardDelta,
+        simp [Movement.isPawnAttackSquare, Movement.pawnForwardDelta,
           Movement.pawnFinalRank, Movement.pawnPenultimateRank,
           Square.rankDelta, Square.rankInt, BoardIndex.toInt,
           Square.rankNat, BoardIndex.toNat, hColor] at hAttack hFinal ⊢ <;>
@@ -556,7 +556,7 @@ theorem enPassant_data_of_validatePseudoLegalPly_ok
     (hEnPassant : pseudo.effect = .enPassant capturedPawn) :
     pseudo.piece.kind = .pawn ∧
       ply.src.rankNat = Movement.pawnEnPassantRank pseudo.piece.color ∧
-      Movement.pawnAttacksSquare pseudo.piece.color ply.src ply.dst = true ∧
+      Movement.isPawnAttackSquare pseudo.piece.color ply.src ply.dst = true ∧
       board.get ply.dst = none ∧
       board.get capturedPawn =
         some ({ color := pseudo.piece.color.other, kind := .pawn } : Piece) := by
@@ -572,7 +572,7 @@ theorem enPassant_data_of_validatePseudoLegalPly_ok
       · rw [if_pos hRequest] at hPieceEffect
         simp at hPieceEffect
       · rw [if_neg hRequest] at hPieceEffect
-        by_cases hAttack : Movement.kingAttacksSquare ply.src ply.dst = true
+        by_cases hAttack : Movement.isKingAttackSquare ply.src ply.dst = true
         · rw [if_pos hAttack] at hPieceEffect
           simp at hPieceEffect
         · rw [if_neg hAttack] at hPieceEffect
@@ -595,7 +595,7 @@ theorem enPassant_data_of_validatePseudoLegalPly_ok
       · rw [if_pos hRequest] at hPieceEffect
         simp at hPieceEffect
       · rw [if_neg hRequest] at hPieceEffect
-        by_cases hAttack : Movement.queenAttacksSquare board ply.src ply.dst = true
+        by_cases hAttack : Movement.isQueenAttackSquare board ply.src ply.dst = true
         · rw [if_pos hAttack] at hPieceEffect
           simp at hPieceEffect
         · rw [if_neg hAttack] at hPieceEffect
@@ -607,7 +607,7 @@ theorem enPassant_data_of_validatePseudoLegalPly_ok
       · rw [if_pos hRequest] at hPieceEffect
         simp at hPieceEffect
       · rw [if_neg hRequest] at hPieceEffect
-        by_cases hAttack : Movement.rookAttacksSquare board ply.src ply.dst = true
+        by_cases hAttack : Movement.isRookAttackSquare board ply.src ply.dst = true
         · rw [if_pos hAttack] at hPieceEffect
           simp at hPieceEffect
         · rw [if_neg hAttack] at hPieceEffect
@@ -619,7 +619,7 @@ theorem enPassant_data_of_validatePseudoLegalPly_ok
       · rw [if_pos hRequest] at hPieceEffect
         simp at hPieceEffect
       · rw [if_neg hRequest] at hPieceEffect
-        by_cases hAttack : Movement.bishopAttacksSquare board ply.src ply.dst = true
+        by_cases hAttack : Movement.isBishopAttackSquare board ply.src ply.dst = true
         · rw [if_pos hAttack] at hPieceEffect
           simp at hPieceEffect
         · rw [if_neg hAttack] at hPieceEffect
@@ -631,7 +631,7 @@ theorem enPassant_data_of_validatePseudoLegalPly_ok
       · rw [if_pos hRequest] at hPieceEffect
         simp at hPieceEffect
       · rw [if_neg hRequest] at hPieceEffect
-        by_cases hAttack : Movement.knightAttacksSquare ply.src ply.dst = true
+        by_cases hAttack : Movement.isKnightAttackSquare ply.src ply.dst = true
         · rw [if_pos hAttack] at hPieceEffect
           simp at hPieceEffect
         · rw [if_neg hAttack] at hPieceEffect
@@ -652,20 +652,20 @@ theorem enPassant_data_of_validatePseudoLegalPly_ok
         (validatePromotionRequest_ne_enPassant pseudo.piece.color ply capturedPawn hPieceEffect)
     · rw [if_neg hDouble] at hPieceEffect
       by_cases hCapture :
-          (Movement.pawnAttacksSquare pseudo.piece.color ply.src ply.dst &&
+          (Movement.isPawnAttackSquare pseudo.piece.color ply.src ply.dst &&
             PseudoLegal.hasOpponentPiece board ply.dst pseudo.piece.color) = true
       · rw [if_pos hCapture] at hPieceEffect
         exact False.elim
           (validatePromotionRequest_ne_enPassant pseudo.piece.color ply capturedPawn hPieceEffect)
       · rw [if_neg hCapture] at hPieceEffect
         by_cases hShape :
-            (Movement.pawnAttacksSquare pseudo.piece.color ply.src ply.dst &&
+            (Movement.isPawnAttackSquare pseudo.piece.color ply.src ply.dst &&
               board.isEmpty ply.dst &&
               decide (ply.src.rankNat =
                 Movement.pawnEnPassantRank pseudo.piece.color)) = true
         · rw [if_pos hShape] at hPieceEffect
           have hShapeData :
-              Movement.pawnAttacksSquare pseudo.piece.color ply.src ply.dst = true ∧
+              Movement.isPawnAttackSquare pseudo.piece.color ply.src ply.dst = true ∧
                 board.isEmpty ply.dst = true ∧
                 ply.src.rankNat = Movement.pawnEnPassantRank pseudo.piece.color := by
             have hParts := (by

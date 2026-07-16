@@ -86,52 +86,28 @@ def isOccupied (board : ChessBoard) (square : Square) : Bool :=
 def isEmpty (board : ChessBoard) (square : Square) : Bool :=
   board.get square |>.isNone
 
-/-- Whether `middle` lies strictly between `src` and `dst` on a straight or diagonal line. -/
-def betweenOnLine (src dst middle : Square) : Bool :=
-  middle ≠ src &&
-    middle ≠ dst &&
-    Square.sameDiagonal src dst &&
-      Square.sameDiagonal src middle &&
-      Square.sameDiagonal middle dst &&
-      Square.fileDistance src middle < Square.fileDistance src dst &&
-      Square.fileDistance middle dst < Square.fileDistance src dst ||
-  middle ≠ src &&
-    middle ≠ dst &&
-    Square.sameFile src dst &&
-      Square.sameFile src middle &&
-      Square.sameFile middle dst &&
-      Square.rankDistance src middle < Square.rankDistance src dst &&
-      Square.rankDistance middle dst < Square.rankDistance src dst ||
-  middle ≠ src &&
-    middle ≠ dst &&
-    Square.sameRank src dst &&
-      Square.sameRank src middle &&
-      Square.sameRank middle dst &&
-      Square.fileDistance src middle < Square.fileDistance src dst &&
-      Square.fileDistance middle dst < Square.fileDistance src dst
-
 /-- Whether every square strictly between `src` and `dst` is empty. -/
 def pathClear (board : ChessBoard) (src dst : Square) : Bool :=
-  allSquares.all fun square =>
-    !betweenOnLine src dst square || board.isEmpty square
+  Square.allSquares.all fun square =>
+    !Square.betweenOnLine src dst square || board.isEmpty square
 
 /-- Count pieces of the given color and kind on the board. -/
 def pieceCount (board : ChessBoard) (color : Color) (kind : PieceKind) : Nat :=
-  (allSquares.filter fun square =>
+  (Square.allSquares.filter fun square =>
     match board.get square with
     | some piece => piece.hasColor color && piece.hasKind kind
     | none => false).length
 
 /-- Convert a board to a canonical list of occupied squares and pieces. -/
 def toPieceList (board : ChessBoard) : List (Square × Piece) :=
-  allSquares.filterMap fun square =>
+  Square.allSquares.filterMap fun square =>
     match board.get square with
     | none => none
     | some piece => some (square, piece)
 
 /-- Find the first square containing the king of the given color, if any. -/
 def kingSquare? (board : ChessBoard) (color : Color) : Option Square :=
-  allSquares.find? fun square =>
+  Square.allSquares.find? fun square =>
     decide (board.get square = some { color := color, kind := PieceKind.king })
 
 /-- Print a board through its canonical list of occupied squares. -/

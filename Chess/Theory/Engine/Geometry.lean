@@ -68,6 +68,50 @@ theorem not_adjacentSquares_iff_file_or_rank_far
   · exact file_or_rank_far_of_not_adjacentSquares
   · exact not_adjacentSquares_of_file_or_rank_far
 
+/-- A successful offset changes both integer coordinates by the requested steps. -/
+theorem coordinates_of_offset?_eq_some
+    {src next : Square} {fileStep rankStep : Int}
+    (hOffset : src.offset? fileStep rankStep = some next) :
+    next.fileInt = src.fileInt + fileStep ∧
+      next.rankInt = src.rankInt + rankStep := by
+  rcases src with ⟨⟨srcFile, hSrcFile⟩, ⟨srcRank, hSrcRank⟩⟩
+  rcases next with ⟨⟨nextFile, hNextFile⟩, ⟨nextRank, hNextRank⟩⟩
+  simp [Square.offset?, Square.ofNat?, BoardIndex.ofNat?, Square.fileInt,
+    Square.rankInt, BoardIndex.toInt, BoardIndex.toNat] at hOffset ⊢
+  rcases hOffset with ⟨hFileBounds, hRankBounds, hCoordinates⟩
+  simp [hFileBounds.2, hRankBounds.2] at hCoordinates
+  constructor <;> omega
+
+/-- The file coordinate of a successful offset is the source file plus its file step. -/
+theorem fileInt_eq_add_of_offset?_eq_some
+    {src next : Square} {fileStep rankStep : Int}
+    (hOffset : src.offset? fileStep rankStep = some next) :
+    next.fileInt = src.fileInt + fileStep :=
+  (coordinates_of_offset?_eq_some hOffset).1
+
+/-- The rank coordinate of a successful offset is the source rank plus its rank step. -/
+theorem rankInt_eq_add_of_offset?_eq_some
+    {src next : Square} {fileStep rankStep : Int}
+    (hOffset : src.offset? fileStep rankStep = some next) :
+    next.rankInt = src.rankInt + rankStep :=
+  (coordinates_of_offset?_eq_some hOffset).2
+
+/-- A successful offset by a nonzero step reaches a different square. -/
+theorem ne_of_offset?_eq_some_of_step_ne_zero
+    {src next : Square} {fileStep rankStep : Int}
+    (hOffset : src.offset? fileStep rankStep = some next)
+    (hDelta : fileStep ≠ 0 ∨ rankStep ≠ 0) :
+    src ≠ next := by
+  intro hSame
+  have hFile := fileInt_eq_add_of_offset?_eq_some hOffset
+  have hRank := rankInt_eq_add_of_offset?_eq_some hOffset
+  rw [hSame] at hFile hRank
+  rcases hDelta with hFileStep | hRankStep
+  · apply hFileStep
+    omega
+  · apply hRankStep
+    omega
+
 end Geometry
 
 end Engine
