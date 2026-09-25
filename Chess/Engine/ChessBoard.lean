@@ -86,11 +86,6 @@ def isOccupied (board : ChessBoard) (square : Square) : Bool :=
 def isEmpty (board : ChessBoard) (square : Square) : Bool :=
   board.get square |>.isNone
 
-/-- Whether every square strictly between `src` and `dst` is empty. -/
-def pathClear (board : ChessBoard) (src dst : Square) : Bool :=
-  Square.allSquares.all fun square =>
-    !Square.betweenOnLine src dst square || board.isEmpty square
-
 /-- Count pieces of the given color and kind on the board. -/
 def pieceCount (board : ChessBoard) (color : Color) (kind : PieceKind) : Nat :=
   (Square.allSquares.filter fun square =>

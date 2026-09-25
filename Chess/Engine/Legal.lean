@@ -17,7 +17,7 @@ color. On arbitrary boards this remains total and gives the engine a compact
 king-safety predicate.
 -/
 def hasKingInCheck (board : ChessBoard) (color : Color) : Bool :=
-  allSquares.all fun square =>
+  Square.allSquares.all fun square =>
     match board.get square with
     | some { color := pieceColor, kind := .king } =>
         pieceColor != color || Movement.isSquareAttackedBy board color.other square
@@ -98,7 +98,7 @@ def enPassantTargetOk (game : GameState) (ply : Ply) (effect : PlyEffect) : Bool
 def castlingRightOk (game : GameState) (ply : Ply) (effect : PlyEffect) : Bool :=
   match effect with
   | .castle _ _ =>
-      match Movement.castleSide? ply with
+      match Movement.castleSide? ply.src ply.dst with
       | some side => game.castlingRights.hasRight game.turn side
       | none => false
   | _ => true
@@ -158,8 +158,10 @@ def nextEnPassant
     (game : GameState) (nextBoard : ChessBoard) (pseudo : PseudoLegalPly) :
     Option Square :=
   if pseudo.piece.kind = .pawn &&
-      Movement.pawnDoubleMarch game.board pseudo.piece.color pseudo.ply.src pseudo.ply.dst then
-    match pseudo.ply.src.offset? 0 (Movement.pawnForwardDelta pseudo.piece.color) with
+      Movement.isPawnDoubleMarch game.board pseudo.piece.color pseudo.ply.src pseudo.ply.dst then
+
+    let (df, dr) := (Movement.pawnSingleForwardDirection pseudo.piece.color)
+    match pseudo.ply.src.offset? df dr with
     | some target =>
         let capturedPawn := pseudo.ply.dst
         if hasEnPassantCapturer nextBoard pseudo.piece.color capturedPawn then
@@ -304,8 +306,8 @@ This is a deliberately broad candidate list: every source square, every
 destination square, and every promotion request choice.
 -/
 def candidatePlies : List Ply :=
-  allSquares.flatMap fun src =>
-    allSquares.flatMap fun dst =>
+  Square.allSquares.flatMap fun src =>
+    Square.allSquares.flatMap fun dst =>
       promotionChoices.map fun promotion =>
         { src, dst, promotion }
 

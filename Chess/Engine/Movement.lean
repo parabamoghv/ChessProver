@@ -15,12 +15,12 @@ namespace Chess.Movement
 
 def isPieceAttackSquare (board : ChessBoard) (src : Square) (piece : Piece) (dst : Square) : Bool :=
   match piece.kind with
-  | .pawn => isPawnAttackSquare piece.color src dst
-  | .knight => isKnightAttackSquare src dst
-  | .bishop => isBishopAttackSquare board src dst
-  | .rook => isRookAttackSquare board src dst
-  | .queen => isQueenAttackSquare board src dst
-  | .king => isKingAttackSquare src dst
+  | .pawn => isPawnAttackSquare board piece.color src dst
+  | .knight => isKnightAttackSquare board piece.color src dst
+  | .bishop => isBishopAttackSquare board piece.color src dst
+  | .rook => isRookAttackSquare board piece.color src dst
+  | .queen => isQueenAttackSquare board piece.color src dst
+  | .king => isKingAttackSquare board piece.color src dst
 
 /-- Color-aware attack destinations for a concrete piece, excluding friendly endpoints. -/
 def pieceAttackSquares (board : ChessBoard) (src : Square) (piece : Piece) : List Square :=
@@ -33,7 +33,7 @@ def pieceAttackSquares (board : ChessBoard) (src : Square) (piece : Piece) : Lis
   | .king => kingAttackSquares board piece.color src
 
 def isSquareAttackedBy (board : ChessBoard) (color : Color) (dst : Square) : Bool :=
-  allSquares.any fun src =>
+  Square.allSquares.any fun src =>
     match board.get src with
     | some piece => piece.color = color && isPieceAttackSquare board src piece dst
     | none => false

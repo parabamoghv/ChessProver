@@ -222,12 +222,40 @@ theorem adjacent_comm (a b : Square) :
   simp only [↓reduceIte, fileNat, BoardIndex.toNat, Fin.is_lt, ↓reduceDIte, Fin.eta, rankNat,
     Option.pure_def, Option.bind_eq_bind, Option.bind_some]
 
+/-- There are exactly eight ray directions. -/
+@[simp] theorem RayDirection.all_length : RayDirection.all.length = 8 := by
+  native_decide
 
-end Square
-end Chess
+/-- There are exactly four orthogonal ray directions. -/
+@[simp] theorem RayDirection.rook_length : RayDirection.rook.length = 4 := by
+  native_decide
 
-namespace Chess
+/-- There are exactly four diagonal ray directions. -/
+@[simp] theorem RayDirection.bishop_length : RayDirection.bishop.length = 4 := by
+  native_decide
 
+/-- The king directions are precisely all eight ray directions. -/
+theorem RayDirection.king_eq_all : RayDirection.king = RayDirection.all := by
+  rfl
+
+/-- Every ray direction occurs in the executable list of all ray directions. -/
+theorem RayDirection.mem_all (direction : RayDirection) :
+    direction ∈ RayDirection.all := by
+  cases direction <;> simp [RayDirection.all]
+
+/-- There are exactly eight knight directions. -/
+@[simp] theorem KnightDirection.all_length : KnightDirection.all.length = 8 := by
+  native_decide
+
+/-- Every knight direction occurs in the executable list of knight directions. -/
+theorem KnightDirection.mem_all (direction : KnightDirection) :
+    direction ∈ KnightDirection.all := by
+  cases direction <;> simp [KnightDirection.all]
+
+/-- A square has no knight direction to itself. -/
+@[simp] theorem knightDirection?_self (src : Square) :
+    src.knightDirection? src = none := by
+  simp [knightDirection?, fileDelta, rankDelta]
 
 /-- The canonical square list has sixty-four entries. -/
 theorem allSquares_length : allSquares.length = 64 := by
@@ -240,35 +268,6 @@ theorem allSquares_complete (square : Square) :
   simp [allSquares]
   exact ⟨rank, BoardIndex.all_complete rank, file, BoardIndex.all_complete file, rfl, rfl⟩
 
-namespace Square
-
-/-- Being strictly between two endpoints is symmetric in the endpoints. -/
-theorem betweenOnLine_comm (src dst middle : Square) :
-    betweenOnLine src dst middle = betweenOnLine dst src middle := by
-  by_cases hSrc : middle = src
-  · subst hSrc
-    simp [betweenOnLine]
-  · by_cases hDst : middle = dst
-    · subst hDst
-      simp [betweenOnLine]
-    · simp [betweenOnLine, hSrc, hDst, Square.sameDiagonal_comm,
-        Square.sameFile_comm, Square.sameRank_comm, Square.fileDistance_comm,
-        Square.rankDistance_comm, Bool.and_comm, Bool.and_assoc, Bool.and_left_comm]
-
-/-- The source endpoint is not strictly between source and target. -/
-@[simp] theorem betweenOnLine_src_eq_false (src dst : Square) :
-    betweenOnLine src dst src = false := by
-  simp only [betweenOnLine, ne_eq, not_true_eq_false, decide_false, Bool.false_and,
-    Bool.false_or]
-
-/-- The target endpoint is not strictly between source and target. -/
-@[simp] theorem betweenOnLine_dst_eq_false (src dst : Square) :
-    betweenOnLine src dst dst = false := by
-  simp only [betweenOnLine, ne_eq, not_true_eq_false, decide_false, Bool.false_and,
-    Bool.and_false, Bool.false_or]
-
 end Square
 
 end Chess
-
-

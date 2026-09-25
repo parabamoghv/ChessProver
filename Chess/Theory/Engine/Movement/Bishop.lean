@@ -1,86 +1,69 @@
 import Chess.Engine.Movement.Bishop
 import Chess.Theory.Engine.Movement.Common
+
 namespace Chess.Movement
 
-/-- Bishop-list membership comes from one of the four diagonal rays. -/
-theorem exists_of_mem_bishopAttackSquares
-    {board : ChessBoard} {color : Color} {src dst : Square}
-    (h : dst ∈ bishopAttackSquares board color src) :
-    ∃ step, step ∈ [(1, 1), (1, -1), (-1, 1), (-1, -1)] ∧
-      dst ∈ rayAttackSquares board color src step.1 step.2 := by
-  simpa only [bishopAttackSquares, List.mem_flatMap] using h
+/-- Bishop attack-list membership is exactly the executable bishop attack test. -/
+theorem mem_bishopAttackSquares_iff
+    (board : ChessBoard) (color : Color) (src dst : Square) :
+    dst ∈ bishopAttackSquares board color src ↔
+      isBishopAttackSquare board color src dst = true := by
+  unfold bishopAttackSquares
+  rw [mem_flatMap_fullRays_iff]
+  constructor
+  · rintro ⟨ray, hVector, hDirection, hMember⟩
+    simp [isBishopAttackSquare, hVector, hDirection, hMember]
+  · intro h
+    simp only [isBishopAttackSquare] at h
+    split at h
+    · rename_i ray hVector
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+      exact ⟨ray, hVector, h.1, h.2⟩
+    · contradiction
 
-/-- A listed bishop destination has a clear source-to-destination path. -/
-theorem pathClear_of_mem_bishopAttackSquares
-    {board : ChessBoard} {color : Color} {src dst : Square}
-    (h : dst ∈ bishopAttackSquares board color src) :
-    board.pathClear src dst := by
-  sorry
-
-/-- Every listed bishop destination satisfies the Boolean bishop predicate. -/
+/-- Every listed bishop destination satisfies the executable bishop attack test. -/
 theorem isBishopAttackSquare_of_mem_bishopAttackSquares
     {board : ChessBoard} {color : Color} {src dst : Square}
     (h : dst ∈ bishopAttackSquares board color src) :
-    isBishopAttackSquare board src dst := by
-  rcases exists_of_mem_bishopAttackSquares h with ⟨step, hStep, hRay⟩
-  simp at hStep
-  rcases hStep with rfl | rfl | rfl | rfl
-  · have hDiagonal := sameDiagonal_of_mem_rayAttackSquares_one_one hRay
-    have hNe := ne_of_mem_rayAttackSquares hRay (by simp)
-    simp [isBishopAttackSquare, hDiagonal, hNe,
-      pathClear_of_mem_bishopAttackSquares h]
-  · have hDiagonal := sameDiagonal_of_mem_rayAttackSquares_one_negOne hRay
-    have hNe := ne_of_mem_rayAttackSquares hRay (by simp)
-    simp [isBishopAttackSquare, hDiagonal, hNe,
-      pathClear_of_mem_bishopAttackSquares h]
-  · have hDiagonal := sameDiagonal_of_mem_rayAttackSquares_negOne_one hRay
-    have hNe := ne_of_mem_rayAttackSquares hRay (by simp)
-    simp [isBishopAttackSquare, hDiagonal, hNe,
-      pathClear_of_mem_bishopAttackSquares h]
-  · have hDiagonal := sameDiagonal_of_mem_rayAttackSquares_negOne_negOne hRay
-    have hNe := ne_of_mem_rayAttackSquares hRay (by simp)
-    simp [isBishopAttackSquare, hDiagonal, hNe,
-      pathClear_of_mem_bishopAttackSquares h]
+    isBishopAttackSquare board color src dst :=
+  (mem_bishopAttackSquares_iff board color src dst).mp h
 
-/-- A bishop list cannot contain a friendly occupied endpoint. -/
-theorem not_mem_bishopAttackSquares_of_get_eq_sameColor
-    {board : ChessBoard} {color : Color} {src dst : Square} {piece : Piece}
-    (hPiece : board.get dst = some piece) (hColor : piece.color = color) :
-    dst ∉ bishopAttackSquares board color src := by
-  intro hMem
-  rcases exists_of_mem_bishopAttackSquares hMem with ⟨_, _, hRay⟩
-  exact get_ne_some_of_mem_rayAttackSquares hRay piece hColor hPiece
-
-/-- Every Boolean-valid bishop target with a non-friendly endpoint is generated. -/
+/-- Every executable bishop attack is present in the generated attack list. -/
 theorem mem_bishopAttackSquares_of_isBishopAttackSquare
     {board : ChessBoard} {color : Color} {src dst : Square}
-    (hBishop : isBishopAttackSquare board src dst)
-    (hEndpoint : ∀ piece, board.get dst = some piece → piece.color ≠ color) :
-    dst ∈ bishopAttackSquares board color src := by
-  sorry
+    (h : isBishopAttackSquare board color src dst) :
+    dst ∈ bishopAttackSquares board color src :=
+  (mem_bishopAttackSquares_iff board color src dst).mpr h
 
-/-- A Boolean-valid bishop target with an empty endpoint is generated. -/
-theorem mem_bishopAttackSquares_of_isBishopAttackSquare_of_empty
+/-- Every executable bishop attack lies on a diagonal through its source. -/
+theorem sameDiagonal_of_isBishopAttackSquare
     {board : ChessBoard} {color : Color} {src dst : Square}
-    (hBishop : isBishopAttackSquare board src dst)
-    (hEmpty : board.get dst = none) :
-    dst ∈ bishopAttackSquares board color src := by
-  apply mem_bishopAttackSquares_of_isBishopAttackSquare hBishop
-  intro piece hPiece
-  rw [hEmpty] at hPiece
-  contradiction
+    (h : isBishopAttackSquare board color src dst) :
+    Square.sameDiagonal src dst := by
+  simp only [isBishopAttackSquare] at h
+  split at h
+  · rename_i ray hRay
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+    exact sameDiagonal_of_mem_rayAttackSquares h.1 h.2
+  · contradiction
 
-/-- A Boolean-valid bishop target occupied by an opponent is generated. -/
-theorem mem_bishopAttackSquares_of_isBishopAttackSquare_of_opponent
-    {board : ChessBoard} {color : Color} {src dst : Square} {piece : Piece}
-    (hBishop : isBishopAttackSquare board src dst)
-    (hPiece : board.get dst = some piece)
-    (hOpponent : piece.color ≠ color) :
-    dst ∈ bishopAttackSquares board color src := by
-  apply mem_bishopAttackSquares_of_isBishopAttackSquare hBishop
-  intro endpoint hEndpoint
-  rw [hPiece] at hEndpoint
-  cases Option.some.inj hEndpoint
-  exact hOpponent
+/-- A listed bishop endpoint is not occupied by a piece of the moving color. -/
+theorem get_ne_some_of_mem_bishopAttackSquares
+    {board : ChessBoard} {color : Color} {src dst : Square}
+    (h : dst ∈ bishopAttackSquares board color src) :
+    ∀ piece : Piece, piece.color = color → board.get dst ≠ some piece := by
+  unfold bishopAttackSquares at h
+  simp only [List.mem_flatMap] at h
+  rcases h with ⟨direction, _, hRay⟩
+  exact get_ne_some_of_mem_rayAttackSquares hRay
+
+/-- A bishop attack list never contains its source square. -/
+theorem ne_of_mem_bishopAttackSquares
+    {board : ChessBoard} {color : Color} {src dst : Square}
+    (h : dst ∈ bishopAttackSquares board color src) : src ≠ dst := by
+  unfold bishopAttackSquares at h
+  simp only [List.mem_flatMap] at h
+  rcases h with ⟨direction, _, hRay⟩
+  exact ne_of_mem_rayAttackSquares hRay
 
 end Chess.Movement

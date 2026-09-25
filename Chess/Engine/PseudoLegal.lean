@@ -74,24 +74,20 @@ def hasNoPromotionRequest (ply : Ply) : Bool :=
 
 /-- Whether a pawn ply reaches the final rank. -/
 def pawnReachesFinalRank (color : Color) (ply : Ply) : Bool :=
-  decide (ply.dst.rankNat = Movement.pawnFinalRank color)
+  ply.dst.rankNat = Movement.pawnFinalRank color
 
 /-- Validate an optional promotion request for a pawn ply. -/
 def validatePromotionRequest
     (color : Color) (ply : Ply) :
     Except PseudoLegalPlyError PlyEffect :=
-  if pawnReachesFinalRank color ply then
-    match ply.promotion with
-    | none => Except.error .missingPromotion
-    | some kind =>
-        if kind.isPromotionTarget then
-          Except.ok (.promotion kind)
-        else
-          Except.error .invalidPromotionPiece
-  else
-    match ply.promotion with
-    | none => Except.ok .ordinary
-    | some _ => Except.error .unexpectedPromotion
+  match pawnReachesFinalRank color ply, ply.promotion with
+  | true, none => Except.error .missingPromotion
+  | true, some kind =>
+    match kind.isPromotionTarget with
+    | true => Except.ok (.promotion kind)
+    | false => Except.error .invalidPromotionPiece
+  | false, none => Except.ok .ordinary
+  | false, some _ => Except.error .unexpectedPromotion
 
 /-- Validate a pseudo-legal pawn ply and compute its effect. -/
 def validatePawnPly
@@ -99,13 +95,13 @@ def validatePawnPly
     Except PseudoLegalPlyError PlyEffect :=
   let targetEmpty := board.isEmpty ply.dst
   let targetOpponent := hasOpponentPiece board ply.dst color
-  if Movement.pawnSingleMarch board color ply.src ply.dst then
+  if Movement.isPawnSingleMarch board color ply.src ply.dst then
     validatePromotionRequest color ply
-  else if Movement.pawnDoubleMarch board color ply.src ply.dst then
+  else if Movement.isPawnDoubleMarch board color ply.src ply.dst then
     validatePromotionRequest color ply
-  else if Movement.isPawnAttackSquare color ply.src ply.dst && targetOpponent then
+  else if Movement.isPawnAttackSquare board color ply.src ply.dst && targetOpponent then
     validatePromotionRequest color ply
-  else if Movement.isPawnAttackSquare color ply.src ply.dst &&
+  else if Movement.isPawnAttackSquare board color ply.src ply.dst &&
       targetEmpty &&
       decide (ply.src.rankNat = Movement.pawnEnPassantRank color) then
     let capturedPawn : Square := { file := ply.dst.file, rank := ply.src.rank }
@@ -123,41 +119,41 @@ def validatePawnPly
     Except.error .invalidPawnPly
 
 /-- Validate a pseudo-legal knight ply. -/
-def validateKnightPly (ply : Ply) :
+def validateKnightPly (board : ChessBoard) (ply : Ply) (color : Color) :
     Except PseudoLegalPlyError PlyEffect :=
   if ply.promotion.isSome then
     Except.error .unexpectedPromotion
-  else if Movement.isKnightAttackSquare ply.src ply.dst then
+  else if Movement.isKnightAttackSquare board color ply.src ply.dst then
     Except.ok .ordinary
   else
     Except.error .invalidKnightPly
 
 /-- Validate a pseudo-legal bishop ply. -/
-def validateBishopPly (board : ChessBoard) (ply : Ply) :
+def validateBishopPly (board : ChessBoard) (ply : Ply) (color : Color) :
     Except PseudoLegalPlyError PlyEffect :=
   if ply.promotion.isSome then
     Except.error .unexpectedPromotion
-  else if Movement.isBishopAttackSquare board ply.src ply.dst then
+  else if Movement.isBishopAttackSquare board color ply.src ply.dst then
     Except.ok .ordinary
   else
     Except.error .invalidBishopPly
 
 /-- Validate a pseudo-legal rook ply. -/
-def validateRookPly (board : ChessBoard) (ply : Ply) :
+def validateRookPly (board : ChessBoard) (ply : Ply) (color : Color) :
     Except PseudoLegalPlyError PlyEffect :=
   if ply.promotion.isSome then
     Except.error .unexpectedPromotion
-  else if Movement.isRookAttackSquare board ply.src ply.dst then
+  else if Movement.isRookAttackSquare board color ply.src ply.dst then
     Except.ok .ordinary
   else
     Except.error .invalidRookPly
 
 /-- Validate a pseudo-legal queen ply. -/
-def validateQueenPly (board : ChessBoard) (ply : Ply) :
+def validateQueenPly (board : ChessBoard) (ply : Ply) (color : Color) :
     Except PseudoLegalPlyError PlyEffect :=
   if ply.promotion.isSome then
     Except.error .unexpectedPromotion
-  else if Movement.isQueenAttackSquare board ply.src ply.dst then
+  else if Movement.isQueenAttackSquare board color ply.src ply.dst then
     Except.ok .ordinary
   else
     Except.error .invalidQueenPly
@@ -166,15 +162,12 @@ def validateQueenPly (board : ChessBoard) (ply : Ply) :
 def validateCastleShape
     (board : ChessBoard) (ply : Ply) (color : Color) :
     Except PseudoLegalPlyError PlyEffect :=
-  match Movement.castleSide? ply with
+  match Movement.castleSide? ply.src ply.dst with
   | none => Except.error .invalidCastleShape
   | some side =>
       let rookSrc := Movement.rookHomeSquare color side
       let rookDst := Movement.rookCastleSquare color side
-      if ply.src = Movement.kingHomeSquare color &&
-          ply.dst = Movement.kingCastleSquare color side &&
-          board.get rookSrc = some ({ color, kind := .rook } : Piece) &&
-          board.pathClear ply.src rookSrc then
+      if Movement.isKingCastleSquare board color ply.src ply.dst then
         Except.ok (.castle rookSrc rookDst)
       else
         Except.error .invalidCastleShape
@@ -185,7 +178,7 @@ def validateKingPly
     Except PseudoLegalPlyError PlyEffect :=
   if ply.promotion.isSome then
     Except.error .unexpectedPromotion
-  else if Movement.isKingAttackSquare ply.src ply.dst then
+  else if Movement.isKingAttackSquare board color ply.src ply.dst then
     Except.ok .ordinary
   else if Square.rankDistance ply.src ply.dst = 0 &&
       Square.fileDistance ply.src ply.dst = 2 then
@@ -199,10 +192,10 @@ def validatePiecePly
     Except PseudoLegalPlyError PlyEffect :=
   match piece.kind with
   | .pawn => validatePawnPly board ply piece.color
-  | .knight => validateKnightPly ply
-  | .bishop => validateBishopPly board ply
-  | .rook => validateRookPly board ply
-  | .queen => validateQueenPly board ply
+  | .knight => validateKnightPly board ply piece.color
+  | .bishop => validateBishopPly board ply piece.color
+  | .rook => validateRookPly board ply piece.color
+  | .queen => validateQueenPly board ply piece.color
   | .king => validateKingPly board ply piece.color
 
 end PseudoLegal

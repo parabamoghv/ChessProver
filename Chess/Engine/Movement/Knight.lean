@@ -7,19 +7,26 @@ def knightHomeSquare (color : Color) (side : CastleSide) : Square :=
   | .kingside => homeRankSquare color 6
   | .queenside => homeRankSquare color 1
 
-def isKnightAttackSquare (src dst : Square) : Bool :=
-  (Square.fileDistance src dst = 1 && Square.rankDistance src dst = 2) ||
-    (Square.fileDistance src dst = 2 && Square.rankDistance src dst = 1)
+def isKnightAttackSquare (board : ChessBoard) (color : Color) (src dst : Square) : Bool :=
+  match Square.knightDirection? src dst with
+  | some _ =>
+    match board.get dst with
+    | some piece => piece.color ≠ color
+    | none => true
+  | none => false
 
-/-- The on-board squares attacked by a knight. -/
+def knightAttackSquaresAux
+    (board : ChessBoard) (color : Color) (knightDir : Square.KnightDirection)
+    (current : Square) : List Square :=
+  match current.offset? knightDir.step.1 knightDir.step.2 with
+  | none => []
+  | some next =>
+      match board.get next with
+      | some piece => if piece.color = color then [] else [next]
+      | none => [next]
+
 def knightAttackSquares (board : ChessBoard) (color : Color) (src : Square) : List Square :=
-  [(-1, -2), (1, -2), (-2, -1), (2, -1),
-    (-2, 1), (2, 1), (-1, 2), (1, 2)].filterMap fun step =>
-      match src.offset? step.1 step.2 with
-      | none => none
-      | some dst =>
-          match board.get dst with
-          | some piece => if piece.color = color then none else some dst
-          | none => some dst
+  Square.KnightDirection.all.flatMap fun knightDir =>
+    knightAttackSquaresAux board color knightDir src
 
 end Chess.Movement

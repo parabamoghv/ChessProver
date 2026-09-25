@@ -1,5 +1,5 @@
+import Chess.Engine.Geometry
 import Chess.Engine.ChessBoard
-import Chess.Engine.Ply
 
 namespace Chess
 
@@ -11,32 +11,64 @@ inductive CastleSide where
 
 namespace Movement
 
-/-- The home-rank index for pieces of the given color. -/
-def homeRank : Color → BoardIndex
-  | .white => 0
-  | .black => 7
+/--
+Convert a rank measured from `color`'s home side into an absolute board rank.
 
-/-- A square on the home rank of the given color. -/
-def homeRankSquare (color : Color) (file : BoardIndex) : Square :=
-  { file, rank := homeRank color }
+For White this is the identity; for Black it reverses the rank:
+relative rank `0` is Black's absolute rank `7`.
+-/
+def absoluteRank (color : Color) (relativeRank : BoardIndex) : BoardIndex :=
+  match color with
+  | .white => relativeRank
+  | .black => 7 - relativeRank
 
-/-- Fuel-bounded worker for `rayAttackSquares`. -/
+/-- The square at `file` and the given rank relative to `color`. -/
+def atRelativeRank
+    (color : Color) (relativeRank file : BoardIndex) : Square :=
+  {
+    file
+    rank := absoluteRank color relativeRank
+  }
+
+abbrev homeRank (color : Color) : BoardIndex :=
+  absoluteRank color 0
+
+abbrev homeRankSquare (color : Color) (file : BoardIndex) : Square :=
+  atRelativeRank color 0 file
+
+abbrev enPassantRank (color : Color) : BoardIndex :=
+  absoluteRank color 4
+
+abbrev enPassantRankSquare (color : Color) (file : BoardIndex) : Square :=
+  atRelativeRank color 4 file
+
+abbrev penultimateRank (color : Color) : BoardIndex :=
+  absoluteRank color 6
+
+abbrev penultimateRankSquare (color : Color) (file : BoardIndex) : Square :=
+  atRelativeRank color 6 file
+
+abbrev finalRank (color : Color) : BoardIndex :=
+  absoluteRank color 7
+
+abbrev finalRankSquare (color : Color) (file : BoardIndex) : Square :=
+  atRelativeRank color 7 file
+
 def rayAttackSquaresAux
-    (board : ChessBoard) (color : Color) (fileStep rankStep : Int)
+    (board : ChessBoard) (color : Color) (rayDir : Square.RayDirection)
     (current : Square) : Nat → List Square
   | 0 => []
   | fuel + 1 =>
-      match current.offset? fileStep rankStep with
+      match current.offset? rayDir.step.1 rayDir.step.2 with
       | none => []
       | some next =>
           match board.get next with
           | some piece => if piece.color = color then [] else [next]
-          | none => next :: rayAttackSquaresAux board color fileStep rankStep next fuel
+          | none => next :: rayAttackSquaresAux board color rayDir next fuel
 
-/-- Follow one ray, including its first enemy-occupied square and stopping at any piece. -/
 def rayAttackSquares
-    (board : ChessBoard) (color : Color) (src : Square) (fileStep rankStep : Int) : List Square :=
-  rayAttackSquaresAux board color fileStep rankStep src 7
+    (board : ChessBoard) (color : Color) (src : Square) (ray : Square.RayVector) : List Square :=
+  rayAttackSquaresAux board color ray.direction src ray.distance
 
 end Movement
 end Chess

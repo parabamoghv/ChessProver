@@ -172,14 +172,6 @@ theorem get_movePiece_other
     ChessBoard.empty.toPieceList = [] := by
   simp [toPieceList]
 
-/-- Every path is clear on the empty board. -/
-@[simp] theorem pathClear_empty (src dst : Square) :
-    ChessBoard.empty.pathClear src dst := by
-  simp only [pathClear, isEmpty, get_empty, Option.isNone_none, Bool.or_true,
-    List.all_eq_true]
-  intro square hSquare
-  trivial
-
 /-- A chess square is empty exactly when its abstract cell value is `none`. -/
 theorem isEmpty_iff_hasValueAt_none (board : ChessBoard) (square : Square) :
     board.isEmpty square ↔ asBoard.hasValueAt board square none := by

@@ -99,7 +99,7 @@ section ToPieceList
 /-- The canonical piece list unfolds to a `filterMap` over all squares. -/
 theorem toPieceList_eq_filterMap (board : ChessBoard) :
     board.toPieceList =
-      allSquares.filterMap (fun square =>
+      Square.allSquares.filterMap (fun square =>
         match board.get square with
         | none => none
         | some piece => some (square, piece)) := rfl
@@ -125,7 +125,7 @@ theorem mem_toPieceList_iff
   · intro h
     unfold toPieceList
     simp only [List.mem_filterMap]
-    exact ⟨square, allSquares_complete square, h ▸ rfl⟩
+    exact ⟨square, Square.allSquares_complete square, h ▸ rfl⟩
 
 /-- Equal canonical piece lists give equal board lookup at every square. -/
 theorem get_eq_of_toPieceList_eq
@@ -222,20 +222,5 @@ theorem isEmpty_eq_true_iff {board : ChessBoard} {square : Square} :
     board.isEmpty square ↔ (board.get square).isNone := by
   rfl
 
-section Paths
-
-/-- The path-clear predicate unfolds to a finite check over all board squares. -/
-theorem pathClear_eq_all (board : ChessBoard) (src dst : Square) :
-    board.pathClear src dst =
-      allSquares.all (fun square => !Square.betweenOnLine src dst square || board.isEmpty square) := rfl
-
-/-- Path clarity is symmetric in the endpoints. -/
-theorem pathClear_comm (board : ChessBoard) (src dst : Square) :
-    board.pathClear src dst = board.pathClear dst src := by
-  simp [pathClear, Square.betweenOnLine_comm src dst]
-
-end Paths
-
 end ChessBoard
 end Chess
-

@@ -621,7 +621,8 @@ def normalizeFenEnPassantTarget
   | none => none
   | some target =>
       let movedColor := turn.other
-      match target.offset? 0 (Movement.pawnForwardDelta movedColor) with
+      let (df, dr) := Movement.pawnSingleForwardDirection movedColor
+      match target.offset? df dr with
       | none => none
       | some capturedPawn =>
           if decide (board.get capturedPawn = some { color := movedColor, kind := .pawn }) &&

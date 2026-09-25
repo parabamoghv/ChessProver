@@ -9,26 +9,45 @@ def kingCastleSquare (color : Color) (side : CastleSide) : Square :=
   | .kingside => homeRankSquare color 6
   | .queenside => homeRankSquare color 2
 
-def castleSide? (ply : Ply) : Option CastleSide :=
-  if ply.src.fileNat < ply.dst.fileNat then
+def rookHomeSquare (color : Color) (side : CastleSide) : Square :=
+  match side with
+  | .kingside => homeRankSquare color 7
+  | .queenside => homeRankSquare color 0
+
+def rookCastleSquare (color : Color) (side : CastleSide) : Square :=
+  match side with
+  | .kingside => homeRankSquare color 5
+  | .queenside => homeRankSquare color 3
+
+def castleSide? (src dst : Square) : Option CastleSide :=
+  if src.fileNat < dst.fileNat then
     some .kingside
-  else if ply.dst.fileNat < ply.src.fileNat then
+  else if dst.fileNat < src.fileNat then
     some .queenside
   else
     none
 
-def isKingAttackSquare (src dst : Square) : Bool :=
-  Square.adjacent src dst && src ≠ dst
+def isKingAttackSquare (board : ChessBoard) (color : Color) (src dst : Square) : Bool :=
+  match Square.rayVector? src dst with
+  | some ray => ray.direction ∈ Square.RayDirection.king && ray.distance = 1 && dst ∈ rayAttackSquares board color src ray
+  | none => false
 
 /-- The on-board squares attacked by a king through ordinary king movement. -/
 def kingAttackSquares (board : ChessBoard) (color : Color) (src : Square) : List Square :=
-  [(-1, -1), (0, -1), (1, -1), (-1, 0),
-    (1, 0), (-1, 1), (0, 1), (1, 1)].filterMap fun step =>
-      match src.offset? step.1 step.2 with
-      | none => none
-      | some dst =>
-          match board.get dst with
-          | some piece => if piece.color = color then none else some dst
-          | none => some dst
+  Square.RayDirection.king.flatMap fun rayDir =>
+    rayAttackSquares board color src { direction := rayDir, distance := 1 }
+
+def isKingCastleSquare (board : ChessBoard) (color : Color) (src dst : Square) : Bool :=
+  match castleSide? src dst with
+  | some side =>
+      let rookSrc := rookHomeSquare color side
+      let rookDst := rookCastleSquare color side
+      src = kingHomeSquare color &&
+      dst = kingCastleSquare color side &&
+
+      board.get rookSrc = some { color := color, kind := PieceKind.rook } &&
+      board.get rookDst = none &&
+      board.get dst = none
+  | none => false
 
 end Chess.Movement

@@ -39,6 +39,104 @@ structure Square where
 
 namespace Square
 
+/-- One of the eight repeatable unit directions used by sliding chess pieces. -/
+inductive RayDirection where
+  /-- Increasing file with unchanged rank. -/
+  | right
+  /-- Decreasing file with unchanged rank. -/
+  | left
+  /-- Increasing rank with unchanged file. -/
+  | up
+  /-- Decreasing rank with unchanged file. -/
+  | down
+  /-- Increasing both file and rank. -/
+  | upRight
+  /-- Decreasing file while increasing rank. -/
+  | upLeft
+  /-- Increasing file while decreasing rank. -/
+  | downRight
+  /-- Decreasing both file and rank. -/
+  | downLeft
+  deriving Repr, DecidableEq
+
+inductive KnightDirection where
+    /-- up up right knight move -/
+  | upUpRight
+  /-- up up left knight move -/
+  | upUpLeft
+  /-- down down right knight move -/
+  | downDownRight
+  /-- down down left knight move -/
+  | downDownLeft
+  /-- right right up knight move -/
+  | rightRightUp
+  /-- right right down knight move -/
+  | rightRightDown
+  /-- left left up knight move -/
+  | leftLeftUp
+  /-- left left down knight move -/
+  | leftLeftDown
+  deriving Repr, DecidableEq
+
+namespace RayDirection
+
+/-- The signed file/rank offset for one step in a ray direction. -/
+def step : RayDirection → Int × Int
+  | .right => (1, 0)
+  | .left => (-1, 0)
+  | .up => (0, 1)
+  | .down => (0, -1)
+  | .upRight => (1, 1)
+  | .upLeft => (-1, 1)
+  | .downRight => (1, -1)
+  | .downLeft => (-1, -1)
+
+/-- All eight repeatable ray directions. -/
+def all : List RayDirection :=
+  [.right, .left, .up, .down, .upRight, .upLeft, .downRight, .downLeft]
+
+/-- The four orthogonal directions used by rooks. -/
+def rook : List RayDirection :=
+  [.right, .left, .up, .down]
+
+/-- The four diagonal directions used by bishops. -/
+def bishop : List RayDirection :=
+  [.upRight, .upLeft, .downRight, .downLeft]
+
+def king : List RayDirection :=
+  [.right, .left, .up, .down, .upRight, .upLeft, .downRight, .downLeft]
+
+end RayDirection
+
+namespace KnightDirection
+
+def step : KnightDirection → Int × Int
+  | .upUpRight => (1, 2)
+  | .upUpLeft => (-1, 2)
+  | .downDownRight => (1, -2)
+  | .downDownLeft => (-1, -2)
+  | .rightRightUp => (2, 1)
+  | .rightRightDown => (2, -1)
+  | .leftLeftUp => (-2, 1)
+  | .leftLeftDown => (-2, -1)
+
+def all : List KnightDirection :=
+  [.upUpRight, .upUpLeft, .downDownRight, .downDownLeft, .rightRightUp, .rightRightDown, .leftLeftUp, .leftLeftDown]
+
+end KnightDirection
+
+/-- An executable description of a positive geometric ray from one square to another.
+
+`rayVector?` is responsible for returning only positive distances; the structure itself
+intentionally contains no proposition-valued fields.
+-/
+structure RayVector where
+  /-- The unit direction from the source square toward the destination. -/
+  direction : RayDirection
+  /-- The positive number of unit steps from source to destination. -/
+  distance : Nat
+  deriving Repr, DecidableEq
+
 /-- Build a square from natural coordinates, rejecting off-board coordinates. -/
 def ofNat? (file rank : Nat) : Option Square := do
   let file <- BoardIndex.ofNat? file
@@ -81,6 +179,84 @@ def fileDistance (src dst : Square) : Nat :=
 def rankDistance (src dst : Square) : Nat :=
   absInt (rankDelta src dst)
 
+/--
+Classify `dst` as a positive orthogonal or diagonal ray displacement from `src`.
+Returns `none` for equal squares and for non-sliding displacements such as knight moves.
+-/
+def rayVector? (src dst : Square) : Option RayVector :=
+  let df := fileDelta src dst
+  let dr := rankDelta src dst
+  if df = 0 ∧ 0 < dr then
+    some { direction := .up, distance := dr.toNat }
+  else if df = 0 ∧ dr < 0 then
+    some { direction := .down, distance := (-dr).toNat }
+  else if dr = 0 ∧ 0 < df then
+    some { direction := .right, distance := df.toNat }
+  else if dr = 0 ∧ df < 0 then
+    some { direction := .left, distance := (-df).toNat }
+  else if 0 < df ∧ 0 < dr ∧ df = dr then
+    some { direction := .upRight, distance := df.toNat }
+  else if df < 0 ∧ 0 < dr ∧ -df = dr then
+    some { direction := .upLeft, distance := dr.toNat }
+  else if 0 < df ∧ dr < 0 ∧ df = -dr then
+    some { direction := .downRight, distance := df.toNat }
+  else if df < 0 ∧ dr < 0 ∧ df = dr then
+    some { direction := .downLeft, distance := (-df).toNat }
+  else
+    none
+
+def knightDirection? (src dst : Square) : Option KnightDirection :=
+  let df := fileDelta src dst
+  let dr := rankDelta src dst
+  if df = 1 ∧ dr = 2 then
+    some .upUpRight
+  else if df = -1 ∧ dr = 2 then
+    some .upUpLeft
+  else if df = 1 ∧ dr = -2 then
+    some .downDownRight
+  else if df = -1 ∧ dr = -2 then
+    some .downDownLeft
+  else if df = 2 ∧ dr = 1 then
+    some .rightRightUp
+  else if df = 2 ∧ dr = -1 then
+    some .rightRightDown
+  else if df = -2 ∧ dr = 1 then
+    some .leftLeftUp
+  else if df = -2 ∧ dr = -1 then
+    some .leftLeftDown
+  else
+    none
+
+-- /-- Whether `dst` is a distinct square on an orthogonal ray from `src`. -/
+-- def isOnRookPath (src dst : Square) : Bool :=
+--   match rayVector? src dst with
+--   | some ray => ray.direction ∈ RayDirection.rook
+--   | none => false
+
+-- /-- Whether `dst` is a distinct square on a diagonal ray from `src`. -/
+-- def isOnBishopPath (src dst : Square) : Bool :=
+--   match rayVector? src dst with
+--   | some ray => ray.direction ∈ RayDirection.bishop
+--   | none => false
+
+-- /-- Whether `dst` is a distinct square on an orthogonal or diagonal ray from `src`. -/
+-- def isOnQueenPath (src dst : Square) : Bool :=
+--   isOnRookPath src dst || isOnBishopPath src dst
+
+-- /-- Whether `dst` is one ordinary king step from `src`, excluding castling. -/
+-- def isOnKingPath (src dst : Square) : Bool :=
+--   match rayVector? src dst with
+--   | some ray => ray.direction ∈ RayDirection.king && ray.distance = 1
+--   | none => false
+
+-- /-- Whether `dst` is one knight displacement from `src`. -/
+-- def isOnKnightPath (src dst : Square) : Bool :=
+--   let df := fileDistance src dst
+--   let dr := rankDistance src dst
+--   (df = 1 ∧ dr = 2) ∨ (df = 2 ∧ dr = 1)
+
+-- Pawn path could also be re-directed here.
+
 /-- Whether two squares have the same file. -/
 def sameFile (src dst : Square) : Bool :=
   decide (src.file = dst.file)
@@ -114,30 +290,6 @@ def offset? (square : Square) (df dr : Int) : Option Square :=
 def allSquares : List Square :=
   BoardIndex.all.flatMap fun rank =>
     BoardIndex.all.map fun file => { file, rank }
-
-/-- Whether `middle` lies strictly between `src` and `dst` on a straight or diagonal line. -/
-def betweenOnLine (src dst middle : Square) : Bool :=
-  middle ≠ src &&
-    middle ≠ dst &&
-    Square.sameDiagonal src dst &&
-      Square.sameDiagonal src middle &&
-      Square.sameDiagonal middle dst &&
-      Square.fileDistance src middle < Square.fileDistance src dst &&
-      Square.fileDistance middle dst < Square.fileDistance src dst ||
-  middle ≠ src &&
-    middle ≠ dst &&
-    Square.sameFile src dst &&
-      Square.sameFile src middle &&
-      Square.sameFile middle dst &&
-      Square.rankDistance src middle < Square.rankDistance src dst &&
-      Square.rankDistance middle dst < Square.rankDistance src dst ||
-  middle ≠ src &&
-    middle ≠ dst &&
-    Square.sameRank src dst &&
-      Square.sameRank src middle &&
-      Square.sameRank middle dst &&
-      Square.fileDistance src middle < Square.fileDistance src dst &&
-      Square.fileDistance middle dst < Square.fileDistance src dst
 
 end Square
 
